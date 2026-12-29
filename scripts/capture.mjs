@@ -15,6 +15,7 @@ async function shot(name, ctxOpts, setup) {
   await page.goto(BASE);
   await page.locator('#cards > li').first().waitFor();
   await setup(page);
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('#detail-pane').scrollTop = 0; document.querySelector('#toast').classList.remove('show'); });
   await pause(page, 400);
   await page.screenshot({ path: `${OUT}/${name}.png` });
   await ctx.close();

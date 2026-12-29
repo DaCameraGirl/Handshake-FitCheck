@@ -809,7 +809,13 @@ function showTourStep() {
   $('#tour-text').textContent = s.text;
   $('#tour-back').disabled = tour.step === 0;
   $('#tour-next').textContent = tour.step === TOUR_STEPS.length - 1 ? 'Finish' : 'Next';
-  setTimeout(() => $('#tour-title').focus({ preventScroll: true }), 0);
+  setTimeout(() => {
+    // Bring what the step talks about into view: the detail pane on wide screens, otherwise the top of the view.
+    const pane = $('#detail-pane');
+    const showPane = ['discover', 'dismissed'].includes(view) && !narrow.matches && selectedId && tour.step > 0 && tour.step < 6;
+    if (showPane) { $('.layout').scrollIntoView({ block: 'start' }); pane.scrollTop = 0; } else window.scrollTo(0, 0);
+    $('#tour-title').focus({ preventScroll: true });
+  }, 0);
 }
 function endTour() {
   if (!tour) return;
