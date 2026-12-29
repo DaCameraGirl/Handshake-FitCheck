@@ -1,0 +1,19 @@
+{
+  "name": "handshake-fitcheck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent feature concept: a student job compatibility prototype with made-up data.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/scoring.test.mjs",
+    "test:e2e": "playwright test",
+    "lint": "node scripts/check-static.mjs"
+  },
+  "author": "Angela Hudson Nelson, DaCameraGirl Studios",
+  "license": "MIT",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "1.66.1"
+  }
+}

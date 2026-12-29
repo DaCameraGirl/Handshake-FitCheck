@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Handshake FitCheck: job fit prototype</title>
+  <meta name="description" content="Handshake FitCheck is an independent feature concept that shows students how well each opportunity fits their degree, graduation date, schedule, pay and goals. Prototype with made-up data.">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <div class="proto-banner" role="region" aria-label="Prototype notice">
+    <p><strong>Prototype with made-up data.</strong> Handshake FitCheck is an independent feature concept by DaCameraGirl Studios. It is not affiliated with or endorsed by Handshake. Every student, employer, recruiter and listing here is fictional.</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#discover" aria-label="FitCheck home, discover opportunities">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="brand-text"><span class="brand-small">Handshake</span> FitCheck</span>
+      </a>
+      <nav class="mainnav" aria-label="Main">
+        <a href="#discover" data-view-link="discover">Discover</a>
+        <a href="#saved" data-view-link="saved">Saved <span class="count" data-count="saved">0</span></a>
+        <a href="#dismissed" data-view-link="dismissed">Dismissed <span class="count" data-count="dismissed">0</span></a>
+        <a href="#profile" data-view-link="profile">My preferences</a>
+      </nav>
+      <button type="button" class="btn btn-ghost how-btn" data-open-how>How scoring works</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Opportunity list views: discover, saved, dismissed -->
+    <section id="view-list" class="view" aria-labelledby="list-heading">
+      <div class="hero">
+        <div class="hero-text">
+          <p class="eyebrow" id="hero-eyebrow">Discover</p>
+          <h1 id="list-heading" tabindex="-1">Opportunities that fit you</h1>
+          <p class="hero-sub" id="hero-sub"></p>
+        </div>
+        <div class="hero-profile" aria-label="Your current preferences">
+          <ul class="chips" id="profile-chips"></ul>
+          <a class="btn btn-secondary" href="#profile">Edit preferences</a>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search">
+          <label for="search" class="visually-hidden">Search opportunities</label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="search" type="search" placeholder="Search title, employer, field or city" autocomplete="off">
+        </div>
+        <div class="sort">
+          <label for="sort">Sort by</label>
+          <select id="sort"></select>
+        </div>
+        <details class="filters-toggle" id="filters-details">
+          <summary>Filters <span class="count" id="filter-count" hidden>0</span></summary>
+        </details>
+      </div>
+
+      <p class="result-count" id="result-count" role="status" aria-live="polite"></p>
+
+      <div class="layout">
+        <aside class="filters" id="filters" aria-label="Filters">
+          <form id="filter-form" onsubmit="return false">
+            <fieldset>
+              <legend>Opportunity type</legend>
+              <div id="f-types" class="check-list"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Work mode</legend>
+              <div id="f-modes" class="check-list"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Minimum fit</legend>
+              <label class="visually-hidden" for="f-min">Minimum fit score</label>
+              <select id="f-min">
+                <option value="0">Any score</option>
+                <option value="40">Partial fit or better (40+)</option>
+                <option value="60">Good fit or better (60+)</option>
+                <option value="80">Strong fit only (80+)</option>
+              </select>
+            </fieldset>
+            <fieldset>
+              <legend>Information</legend>
+              <div class="check-list">
+                <label class="check"><input type="checkbox" id="f-hide-ineligible"> Hide eligibility conflicts</label>
+                <label class="check"><input type="checkbox" id="f-complete"> Only listings with complete details</label>
+              </div>
+            </fieldset>
+            <button type="button" class="btn btn-ghost btn-block" id="clear-filters">Clear filters</button>
+          </form>
+        </aside>
+
+        <div class="results">
+          <h2 class="visually-hidden">Results</h2>
+          <ul class="cards" id="cards" aria-label="Opportunities"></ul>
+          <div class="empty" id="empty" hidden></div>
+        </div>
+
+        <aside class="detail-pane" id="detail-pane" aria-label="Opportunity details">
+          <div id="detail-pane-body"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Preferences -->
+    <section id="view-profile" class="view" aria-labelledby="profile-heading" hidden>
+      <div class="hero hero-compact">
+        <div class="hero-text">
+          <p class="eyebrow">My preferences</p>
+          <h1 id="profile-heading" tabindex="-1">Tell FitCheck what works for you</h1>
+          <p class="hero-sub">Scores update the moment you change anything. Your answers stay in this browser only.</p>
+        </div>
+      </div>
+      <div class="profile-layout">
+        <form id="profile-form" class="profile-form" novalidate onsubmit="return false">
+          <section class="panel" aria-labelledby="p-about">
+            <h2 id="p-about">About you</h2>
+            <div class="grid-2">
+              <div class="field">
+                <label for="p-name">Display name (fictional)</label>
+                <input id="p-name" name="name" type="text" maxlength="40" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="p-degree">Degree you are earning</label>
+                <select id="p-degree" name="degreeLevel"></select>
+              </div>
+              <div class="field">
+                <label for="p-major">Major</label>
+                <select id="p-major" name="major"></select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="p-grad-label">Expected graduation</span>
+                <div class="inline-2" role="group" aria-labelledby="p-grad-label">
+                  <label class="visually-hidden" for="p-grad-month">Graduation month</label>
+                  <select id="p-grad-month"></select>
+                  <label class="visually-hidden" for="p-grad-year">Graduation year</label>
+                  <select id="p-grad-year"></select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="p-goals">
+            <h2 id="p-goals">Career goals</h2>
+            <fieldset>
+              <legend>Opportunity types I want</legend>
+              <div id="p-types" class="check-list check-row"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Fields I am aiming for</legend>
+              <div id="p-fields" class="check-list check-grid"></div>
+            </fieldset>
+          </section>
+
+          <section class="panel" aria-labelledby="p-where">
+            <h2 id="p-where">Where and how much</h2>
+            <fieldset>
+              <legend>Work modes I accept</legend>
+              <div id="p-modes" class="check-list check-row"></div>
+            </fieldset>
+            <div class="grid-2">
+              <div class="field">
+                <label for="p-city">Home city</label>
+                <select id="p-city" name="city"></select>
+              </div>
+              <div class="field field-check">
+                <label class="check"><input type="checkbox" id="p-relocate"> I am willing to relocate</label>
+              </div>
+              <div class="field">
+                <label for="p-pay">Minimum pay ($ per hour)</label>
+                <input id="p-pay" type="number" min="0" max="200" step="1" inputmode="numeric" aria-describedby="p-pay-hint">
+                <p class="hint" id="p-pay-hint">Yearly salaries are converted at 2,080 hours a year.</p>
+              </div>
+              <div class="field">
+                <label for="p-hours">Most hours I can work each week</label>
+                <input id="p-hours" type="number" min="1" max="60" step="1" inputmode="numeric" aria-describedby="p-hours-hint">
+                <p class="hint" id="p-hours-hint">Between 1 and 60.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="p-sched">
+            <h2 id="p-sched">Class schedule</h2>
+            <p class="hint" id="p-sched-hint">Tick the times you are in class. Shifts at those times count as conflicts.</p>
+            <div class="table-wrap">
+              <table class="sched" aria-describedby="p-sched-hint">
+                <caption class="visually-hidden">Weekly class schedule</caption>
+                <thead><tr id="sched-head"><td></td></tr></thead>
+                <tbody id="sched-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="form-actions">
+            <a class="btn btn-primary" href="#discover">See my matches</a>
+            <button type="button" class="btn btn-ghost" id="reset-profile">Reset to sample student</button>
+          </div>
+        </form>
+
+        <aside class="panel preview" aria-labelledby="preview-heading">
+          <h2 id="preview-heading">Live preview</h2>
+          <p class="hint">Your top matches with these preferences.</p>
+          <ol id="preview-list" class="preview-list"></ol>
+          <p class="preview-stats" id="preview-stats" role="status" aria-live="polite"></p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p><strong>Handshake FitCheck</strong> is an independent feature concept and a prototype with made-up data. It is not a Handshake product. A fit score is a guide to help you decide where to spend your time. It never guarantees an interview, an offer or employment.</p>
+      <p>Created by <strong>Angela Hudson Nelson</strong>, Founder &amp; Creator, DaCameraGirl Studios. <a href="https://github.com/DaCameraGirl/Handshake-FitCheck">Source code on GitHub</a></p>
+    </div>
+  </footer>
+
+  <dialog id="detail-dialog" class="dialog dialog-sheet" aria-labelledby="dlg-detail-title">
+    <div class="dialog-head">
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog aria-label="Close details">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="detail-dialog-body"></div>
+  </dialog>
+
+  <dialog id="how-dialog" class="dialog" aria-labelledby="how-title">
+    <div class="dialog-head">
+      <h2 id="how-title">How FitCheck scores a match</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p>Each listing gets seven checks against your preferences. The score is the share of points earned, out of 100. The same preferences always give the same score.</p>
+      <table class="weights">
+        <caption class="visually-hidden">Points for each check</caption>
+        <thead><tr><th scope="col">Check</th><th scope="col">Points</th></tr></thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+      <ul class="legend">
+        <li><span class="status-dot s-match" aria-hidden="true"></span><strong>Fits:</strong> full points.</li>
+        <li><span class="status-dot s-partial" aria-hidden="true"></span><strong>Partly fits:</strong> half points.</li>
+        <li><span class="status-dot s-unknown" aria-hidden="true"></span><strong>Not listed:</strong> half points, and flagged so you can ask the employer. Unknown never counts as confirmed.</li>
+        <li><span class="status-dot s-conflict" aria-hidden="true"></span><strong>Conflict:</strong> no points.</li>
+      </ul>
+      <p>A conflict on degree, major or graduation date means you may not be eligible, so the score is capped at 35 however well the rest fits.</p>
+      <p>A score is a guide to where to spend your time. It does not guarantee an interview or a job.</p>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">FitCheck needs JavaScript to calculate fit scores.</p></noscript>
+</body>
+</html>

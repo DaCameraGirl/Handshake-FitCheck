@@ -1,0 +1,213 @@
+// Deterministic compatibility scoring. Pure functions only: same profile + same listing = same result.
+import { DAY_NAMES, OPPORTUNITY_TYPES } from './data.js';
+
+export const WEIGHTS = { degree: 20, graduation: 15, location: 15, pay: 15, hours: 10, schedule: 15, goals: 10 };
+export const CHECK_LABELS = {
+  degree: 'Degree and major', graduation: 'Graduation date', location: 'Work mode and location',
+  pay: 'Pay', hours: 'Weekly hours', schedule: 'Class schedule', goals: 'Career goals',
+};
+export const CREDIT = { match: 1, partial: 0.5, unknown: 0.5, conflict: 0 };
+export const ELIGIBILITY_KEYS = ['degree', 'graduation'];
+export const ELIGIBILITY_CAP = 35;
+export const HOURS_PER_YEAR = 2080;
+
+export const BANDS = [
+  { min: 80, id: 'strong', label: 'Strong fit' },
+  { min: 60, id: 'good', label: 'Good fit' },
+  { min: 40, id: 'partial', label: 'Partial fit' },
+  { min: 0, id: 'low', label: 'Low fit' },
+];
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function monthIndex(ym) {
+  const [y, m] = String(ym).split('-').map(Number);
+  return y * 12 + (m - 1);
+}
+export function formatMonth(ym) {
+  const [y, m] = String(ym).split('-').map(Number);
+  return `${MONTHS[m - 1]} ${y}`;
+}
+const money = (n) => `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const oppTypeLabel = (id) => (OPPORTUNITY_TYPES.find((t) => t.id === id) || { label: id }).label.toLowerCase();
+function slotLabel(slot) {
+  const [d, b] = slot.split('-');
+  return `${DAY_NAMES[d]} ${b}`;
+}
+function listJoin(items) {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** Hourly range for a listing, or null when unknown. Unpaid returns {min:0,max:0}. */
+export function hourlyRange(pay) {
+  if (!pay) return null;
+  if (pay.type === 'unpaid') return { min: 0, max: 0 };
+  if (pay.type === 'annual') {
+    return { min: Math.round((pay.min / HOURS_PER_YEAR) * 100) / 100, max: Math.round((pay.max / HOURS_PER_YEAR) * 100) / 100 };
+  }
+  return { min: pay.min, max: pay.max };
+}
+
+export function describePay(pay) {
+  if (!pay) return 'Not listed';
+  if (pay.type === 'unpaid') return 'Unpaid';
+  const unit = pay.type === 'annual' ? ' a year' : ' an hour';
+  return pay.min === pay.max ? `${money(pay.min)}${unit}` : `${money(pay.min)} to ${money(pay.max)}${unit}`;
+}
+
+export function describeHours(hours) {
+  if (!hours) return 'Not listed';
+  return hours.min === hours.max ? `${hours.min} hours a week` : `${hours.min} to ${hours.max} hours a week`;
+}
+
+function check(key, status, detail) {
+  return { key, label: CHECK_LABELS[key], status, detail, weight: WEIGHTS[key], eligibility: ELIGIBILITY_KEYS.includes(key) };
+}
+
+export function checkDegree(p, o) {
+  const d = o.degree;
+  if (!d) return check('degree', 'unknown', 'The employer did not list degree or major requirements. Confirm with them before applying.');
+  if (!d.levels.includes(p.degreeLevel)) {
+    return check('degree', 'conflict', `This role accepts ${listJoin(d.levels.map((l) => `${l}'s`))} students. Your profile says ${p.degreeLevel}'s.`);
+  }
+  if (d.majors === 'any') return check('degree', 'match', `Open to ${p.degreeLevel}'s students in any major.`);
+  if (d.majors.includes(p.major)) return check('degree', 'match', `${p.degreeLevel}'s in ${p.major} is listed as eligible.`);
+  if (d.majorsRequired) {
+    return check('degree', 'conflict', `Requires a major in ${listJoin(d.majors)}. Your major, ${p.major}, is not on that list.`);
+  }
+  return check('degree', 'partial', `Prefers ${listJoin(d.majors)} majors. ${p.major} is not listed, but it is not required.`);
+}
+
+export function checkGraduation(p, o) {
+  if (!o.grad) return check('graduation', 'unknown', 'The employer did not say which graduation dates it accepts. Do not assume you qualify.');
+  const g = monthIndex(p.gradMonth);
+  const window = `${formatMonth(o.grad.from)} to ${formatMonth(o.grad.to)}`;
+  if (g >= monthIndex(o.grad.from) && g <= monthIndex(o.grad.to)) {
+    return check('graduation', 'match', `You graduate ${formatMonth(p.gradMonth)}, inside the accepted window of ${window}.`);
+  }
+  const side = g < monthIndex(o.grad.from) ? 'before' : 'after';
+  return check('graduation', 'conflict', `You graduate ${formatMonth(p.gradMonth)}, ${side} the accepted window of ${window}.`);
+}
+
+export function checkLocation(p, o) {
+  if (!o.workMode) return check('location', 'unknown', 'The employer did not say whether this role is remote, hybrid or on site.');
+  const modeLabel = { remote: 'remote', hybrid: 'hybrid', onsite: 'on site' }[o.workMode];
+  if (!p.workModes.includes(o.workMode)) {
+    const wanted = p.workModes.length ? listJoin(p.workModes.map((m) => ({ remote: 'remote', hybrid: 'hybrid', onsite: 'on site' }[m]))) : 'no work modes';
+    return check('location', 'conflict', `This role is ${modeLabel}. You asked for ${wanted}.`);
+  }
+  if (o.workMode === 'remote') return check('location', 'match', 'Fully remote, which you accept.');
+  if (o.city === p.city) return check('location', 'match', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}, your home city.`);
+  if (p.willingToRelocate) return check('location', 'partial', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}. You said you would relocate.`);
+  return check('location', 'conflict', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}, and you are not open to relocating from ${p.city}.`);
+}
+
+export function checkPay(p, o) {
+  const r = hourlyRange(o.pay);
+  if (!r) return check('pay', 'unknown', 'The employer did not list pay. Ask before you commit your time.');
+  const target = Number(p.minHourly) || 0;
+  const shown = o.pay.type === 'annual' ? `${describePay(o.pay)} (about ${money(r.min)}${r.max !== r.min ? ` to ${money(r.max)}` : ''} an hour)` : describePay(o.pay);
+  if (o.pay.type === 'unpaid' && target > 0) return check('pay', 'conflict', `Unpaid. Your minimum is ${money(target)} an hour.`);
+  if (r.min >= target) return check('pay', 'match', `${shown} meets your ${money(target)} an hour minimum.`);
+  if (r.max >= target) return check('pay', 'partial', `${shown}. Only the top of the range meets your ${money(target)} an hour minimum.`);
+  return check('pay', 'conflict', `${shown} is below your ${money(target)} an hour minimum.`);
+}
+
+export function checkHours(p, o) {
+  if (!o.hours) return check('hours', 'unknown', 'The employer did not list weekly hours.');
+  const cap = Number(p.maxHours) || 0;
+  if (o.hours.max <= cap) return check('hours', 'match', `${describeHours(o.hours)}, within your ${cap} hour limit.`);
+  if (o.hours.min <= cap) return check('hours', 'partial', `${describeHours(o.hours)}. Only the low end fits your ${cap} hour limit.`);
+  return check('hours', 'conflict', `${describeHours(o.hours)}, more than your ${cap} hour limit.`);
+}
+
+export function checkSchedule(p, o) {
+  const s = o.schedule;
+  if (!s) return check('schedule', 'unknown', 'The employer did not share when shifts happen, so class conflicts cannot be checked.');
+  if (s.flexible) return check('schedule', 'match', 'Flexible hours you set yourself, so classes are not a problem.');
+  if (o.start && monthIndex(p.gradMonth) < monthIndex(o.start)) {
+    return check('schedule', 'match', `Starts ${formatMonth(o.start)}, after you graduate in ${formatMonth(p.gradMonth)}, so your current classes will be finished.`);
+  }
+  const busy = new Set(p.classes);
+  const clashes = s.shifts.filter((slot) => busy.has(slot));
+  if (clashes.length === 0) return check('schedule', 'match', `Shifts on ${listJoin(s.shifts.map(slotLabel))} avoid all of your classes.`);
+  const detail = `${clashes.length} of ${s.shifts.length} shifts overlap your classes: ${listJoin(clashes.map(slotLabel))}.`;
+  return check('schedule', clashes.length * 2 <= s.shifts.length ? 'partial' : 'conflict', detail);
+}
+
+export function checkGoals(p, o) {
+  const overlap = o.fields.filter((f) => p.fields.includes(f));
+  const typeWanted = p.types.includes(o.type);
+  if (overlap.length && typeWanted) return check('goals', 'match', `Matches your interest in ${listJoin(overlap)}.`);
+  if (overlap.length) return check('goals', 'partial', `Matches ${listJoin(overlap)}, but you are not looking for ${oppTypeLabel(o.type)} roles right now.`);
+  return check('goals', 'conflict', `Focused on ${listJoin(o.fields)}, which is not one of your career goals.`);
+}
+
+const CHECKS = [checkDegree, checkGraduation, checkLocation, checkPay, checkHours, checkSchedule, checkGoals];
+
+export function bandFor(score) {
+  return BANDS.find((b) => score >= b.min);
+}
+
+/** Full, explainable fit result for one listing. */
+export function scoreOpportunity(profile, opp) {
+  const checks = CHECKS.map((fn) => fn(profile, opp));
+  const raw = Math.round(checks.reduce((sum, c) => sum + c.weight * CREDIT[c.status], 0));
+  const eligibilityConflicts = checks.filter((c) => c.eligibility && c.status === 'conflict');
+  const missing = checks.filter((c) => c.status === 'unknown');
+  const capped = eligibilityConflicts.length > 0 && raw > ELIGIBILITY_CAP;
+  const score = capped ? ELIGIBILITY_CAP : raw;
+  const knownWeight = checks.filter((c) => c.status !== 'unknown').reduce((s, c) => s + c.weight, 0);
+  return {
+    id: opp.id,
+    score,
+    raw,
+    capped,
+    band: bandFor(score),
+    checks,
+    eligibilityConflicts,
+    missing,
+    confirmedShare: knownWeight, // weights sum to 100, so this is a percent
+    matches: checks.filter((c) => c.status === 'match'),
+  };
+}
+
+export function scoreAll(profile, opps) {
+  const out = new Map();
+  for (const o of opps) out.set(o.id, scoreOpportunity(profile, o));
+  return out;
+}
+
+const payKey = (o) => {
+  const r = hourlyRange(o.pay);
+  return r ? r.max : -1;
+};
+
+export const SORTS = {
+  fit: { label: 'Best fit', cmp: (a, b, s) => s.get(b.id).score - s.get(a.id).score || a.title.localeCompare(b.title) },
+  pay: { label: 'Highest pay', cmp: (a, b, s) => payKey(b) - payKey(a) || s.get(b.id).score - s.get(a.id).score },
+  deadline: { label: 'Deadline soonest', cmp: (a, b) => a.deadline.localeCompare(b.deadline) || a.title.localeCompare(b.title) },
+  newest: { label: 'Newest posted', cmp: (a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title) },
+};
+
+export const DEFAULT_FILTERS = { query: '', types: [], modes: [], minScore: 0, hideIneligible: false, completeOnly: false };
+
+export function matchesFilters(opp, result, f) {
+  if (f.query) {
+    const hay = [opp.title, opp.employer, opp.city || 'remote', opp.workMode, ...opp.fields, opp.summary].join(' ').toLowerCase();
+    const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.every((w) => hay.includes(w))) return false;
+  }
+  if (f.types.length && !f.types.includes(opp.type)) return false;
+  if (f.modes.length && !f.modes.includes(opp.workMode)) return false;
+  if (result.score < f.minScore) return false;
+  if (f.hideIneligible && result.eligibilityConflicts.length) return false;
+  if (f.completeOnly && result.missing.length) return false;
+  return true;
+}
+
+export function selectOpportunities(opps, scores, filters, sortKey) {
+  const sort = SORTS[sortKey] || SORTS.fit;
+  return opps.filter((o) => matchesFilters(o, scores.get(o.id), filters)).sort((a, b) => sort.cmp(a, b, scores));
+}
