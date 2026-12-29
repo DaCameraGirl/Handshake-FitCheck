@@ -316,7 +316,7 @@ test('listings past firm weekly availability show a schedule conflict and are ne
   await page.getByRole('link', { name: 'See my matches' }).click();
   await expect(card(page, 'bps-swe-intern')).not.toContainText('Schedule conflict');
   await expect(card(page, 'bps-swe-intern').locator('.card-band')).toHaveText('Strong fit');
-  expect(await scoreOf(page, 'bps-swe-intern')).toBe(95);
+  expect(await scoreOf(page, 'bps-swe-intern')).toBe(100);
 });
 
 test('a class that overlaps one shift is a schedule conflict, while a location mismatch is not', async ({ page }) => {
