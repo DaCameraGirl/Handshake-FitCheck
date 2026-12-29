@@ -205,8 +205,8 @@ function cardHtml(o) {
     <div class="card-actions">
       ${dismissed
         ? `<button type="button" class="btn btn-secondary btn-sm" data-restore="${o.id}" aria-label="Restore ${name}">Restore</button>`
-        : `<button type="button" class="btn btn-sm ${stage ? 'btn-saved' : 'btn-secondary'}" data-save="${o.id}" aria-pressed="${Boolean(stage)}" aria-label="Save ${name}">${stage ? 'Saved' : 'Save'}</button>
-           <button type="button" class="btn btn-ghost btn-sm" data-compare="${o.id}" aria-pressed="${comparing}" aria-label="Compare ${name}">${comparing ? 'Comparing' : 'Compare'}</button>
+        : `<button type="button" class="btn btn-sm ${stage ? 'btn-saved' : 'btn-secondary'}" data-save="${o.id}" aria-pressed="${Boolean(stage)}" aria-label="${stage ? 'Saved' : 'Save'} ${name}">${stage ? 'Saved' : 'Save'}</button>
+           <button type="button" class="btn btn-ghost btn-sm" data-compare="${o.id}" aria-pressed="${comparing}" aria-label="${comparing ? 'Comparing' : 'Compare'} ${name}">${comparing ? 'Comparing' : 'Compare'}</button>
            <button type="button" class="btn btn-ghost btn-sm" data-dismiss="${o.id}" aria-label="Dismiss ${name}">Dismiss</button>`}
     </div>
   </li>`;
