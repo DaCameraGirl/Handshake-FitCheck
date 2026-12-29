@@ -31,6 +31,12 @@ export function ring(result, size = '') {
   return `<div class="ring band-${b.id} ${size}" style="--p:${result.score}" role="img" aria-label="Fit score ${result.score} out of 100, ${b.label}"><span aria-hidden="true">${result.score}</span></div>`;
 }
 
+/** Seven segments, one per check, sized by weight and filled by how many points it earned. */
+export function breakdownHtml(r, large = false) {
+  const desc = r.checks.map((c) => `${c.label} ${statusText(c).toLowerCase()}`).join(', ');
+  return `<div class="breakdown${large ? ' breakdown-lg' : ''}" role="img" aria-label="Score breakdown: ${esc(desc)}">${r.checks.map((c) => `<span class="bd bd-${c.status}" style="flex-grow:${c.weight}"></span>`).join('')}</div>`;
+}
+
 export function placeText(o) {
   return o.workMode === 'remote' ? 'Remote' : o.workMode ? `${modeLabel(o.workMode)}, ${o.city}` : 'Work mode not listed';
 }
@@ -123,6 +129,8 @@ function overviewTab(ctx, o, r, idPrefix) {
       <div>
         <p class="detail-band band-text-${r.band.id}">${r.band.label}</p>
         <p>${fits} of ${r.checks.length} checks fit your preferences.</p>
+        ${breakdownHtml(r, true)}
+        <ul class="breakdown-legend" aria-hidden="true">${r.checks.map((c) => `<li><span>${esc(c.label)}</span><b>${c.weight * CREDIT[c.status]}/${c.weight}</b></li>`).join('')}</ul>
         <div class="confirm-bar" role="img" aria-label="Employer listed ${r.confirmedShare} percent of the details FitCheck checks"><span style="width:${r.confirmedShare}%"></span></div>
         <p class="hint">Employer listed ${r.confirmedShare}% of the details FitCheck checks.</p>
       </div>
@@ -257,7 +265,7 @@ function readinessTab(ctx, o, r, idPrefix) {
         ${TRACKER_STAGES.map((s) => `<option value="${s.id}"${stage === s.id ? ' selected' : ''}>${s.label}</option>`).join('')}
       </select>
     </div>
-    <button type="button" class="btn btn-secondary" data-copy-report="${o.id}">Copy readiness report</button>
+    <div class="wi-actions"><button type="button" class="btn btn-secondary" data-copy-report="${o.id}">Copy readiness report</button><button type="button" class="btn btn-ghost" data-print>Print report</button></div>
     <p class="hint">Applied and Interview are your own notes. FitCheck never applies for you. Deadlines count from the demo date, ${formatDay(DEMO_DATE)}.</p>`;
 }
 

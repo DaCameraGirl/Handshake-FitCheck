@@ -594,3 +594,81 @@ test('loads fast and recalculates every score quickly', async ({ page }) => {
   });
   expect(ms, 'average time to rescore all listings').toBeLessThan(100);
 });
+
+/* ---------------- Version 3: enterprise tools ---------------- */
+
+test('command palette finds listings, students and views from the keyboard', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  const dlg = page.getByRole('dialog', { name: 'Search everything' });
+  await expect(dlg).toBeVisible();
+  await expect(page.locator('#cmdk-q')).toBeFocused();
+  await page.locator('#cmdk-q').fill('backend');
+  await expect(dlg.getByRole('option').first()).toContainText('Backend Developer Intern');
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeHidden();
+  const root = isNarrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
+  await expect(root.locator('.detail h2')).toHaveText('Backend Developer Intern');
+  if (isNarrow(page)) await closeDetails(page);
+  await page.locator('#open-cmdk').click();
+  await page.locator('#cmdk-q').fill('lin zhao');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#hero-student')).toContainText('Lin Zhao');
+  await expect(page.locator('#student-switch')).toHaveValue('international');
+  await page.keyboard.press('Control+k');
+  await page.locator('#cmdk-q').fill('go to compare');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#compare-heading')).toBeVisible();
+});
+
+test('keyboard shortcuts move through listings, save, compare and switch tabs', async ({ page }) => {
+  test.skip(isNarrow(page), 'list shortcuts drive the desktop detail pane');
+  await page.locator('#list-heading').focus();
+  await page.keyboard.press('j');
+  await expect(page.locator('#cards > li.is-selected')).toHaveAttribute('data-id', 'hcf-data-eng');
+  await page.keyboard.press('k');
+  await expect(page.locator('#cards > li.is-selected')).toHaveAttribute('data-id', 'lra-data-intern');
+  await page.keyboard.press('s');
+  await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
+  await page.keyboard.press('c');
+  await expect(page.locator('[data-count="compare"]')).toHaveText('1');
+  await page.keyboard.press('2');
+  await expect(page.locator('#detail-pane [data-tab="schedule"]')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('/');
+  await expect(page.locator('#search')).toBeFocused();
+  await page.locator('#list-heading').focus();
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('g');
+  await page.keyboard.press('t');
+  await expect(page.locator('#tracker-heading')).toBeVisible();
+});
+
+test('the comparison exports as a CSV file with every check', async ({ page }) => {
+  for (const id of ['lra-data-intern', 'qsc-fin-analyst']) await card(page, id).getByRole('button', { name: /^Compare/ }).click();
+  await page.getByRole('link', { name: /^Compare/ }).first().click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
+  expect(download.suggestedFilename()).toBe('fitcheck-comparison.csv');
+  const text = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString('utf8'));
+  const lines = text.trim().split(/\r\n/);
+  expect(lines[0]).toContain('Prototype with made-up data');
+  expect(lines[1]).toContain('Work authorization');
+  expect(lines[1]).toContain('Yearly pay');
+  expect(lines).toHaveLength(4);
+  expect(lines[3]).toContain('Quarry Street Capital');
+  expect(lines[3]).toContain('Eligibility conflict');
+  expect(lines[3]).toContain('"$72,000 to $80,000"');
+});
+
+test('each row shows a score breakdown, normalized pay and days to the deadline', async ({ page }) => {
+  const row = card(page, 'qsc-fin-analyst');
+  await expect(row.getByRole('img', { name: /Score breakdown: .*Degree and major eligibility conflict/ })).toBeAttached();
+  await expect(row.locator('.bd')).toHaveCount(7);
+  await expect(row.locator('.card-pay')).toContainText('$34.62 to $38.46');
+  await expect(card(page, 'lra-data-intern').locator('.card-due')).toContainText('in 26 days');
+  await page.locator('#student-switch').selectOption('doctoral');
+  await expect(page.locator('#hero-student')).toContainText('Mateo Alvarez');
+  await expect(page.locator('#cards > li').first()).toHaveAttribute('data-id', 'iwi-phd-fellow');
+});
