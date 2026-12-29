@@ -286,3 +286,50 @@ test('every link on the page resolves', async ({ page, request }) => {
     }
   }
 });
+
+test('listings past firm weekly availability show a schedule conflict and are never Strong fit', async ({ page }) => {
+  // Brightpine asks 20 to 25 hours a week. The sample student's firm limit is 20.
+  const bps = card(page, 'bps-swe-intern');
+  await expect(bps).toContainText('Schedule conflict: weekly hours');
+  await expect(bps.locator('.card-band')).toHaveText('Good fit');
+  expect(await scoreOf(page, 'bps-swe-intern')).toBe(79);
+  const d = await openDetails(page, 'bps-swe-intern');
+  const callout = d.getByRole('region', { name: 'Schedule conflict' });
+  await expect(callout).toBeVisible();
+  await expect(callout).toContainText('cannot be a Strong fit');
+  await expect(callout).toContainText('capped at 79 (it would be 95 otherwise)');
+  await expect(d.locator('.checks > li', { hasText: 'Weekly hours' }).locator('.chk-status')).toHaveText('Can go past your limit');
+  await closeDetails(page);
+  // No card that shows a schedule conflict is labelled Strong fit.
+  const flagged = page.locator('#cards > li', { hasText: 'Schedule conflict' });
+  expect(await flagged.count()).toBeGreaterThan(0);
+  await expect(flagged.locator('.card-band', { hasText: 'Strong fit' })).toHaveCount(0);
+  // Strong fit only filter leaves out every schedule conflict.
+  await openFilters(page);
+  await page.getByLabel('Minimum fit score').selectOption('80');
+  await expect(page.locator('#cards')).not.toContainText('Schedule conflict');
+  await page.getByLabel('Minimum fit score').selectOption('0');
+
+  // Raising the firm limit clears the conflict and the score recalculates.
+  await page.getByRole('link', { name: 'My preferences' }).click();
+  await page.getByLabel('Most hours I can work each week').fill('25');
+  await page.getByRole('link', { name: 'See my matches' }).click();
+  await expect(card(page, 'bps-swe-intern')).not.toContainText('Schedule conflict');
+  await expect(card(page, 'bps-swe-intern').locator('.card-band')).toHaveText('Strong fit');
+  expect(await scoreOf(page, 'bps-swe-intern')).toBe(100);
+});
+
+test('a class that overlaps one shift is a schedule conflict, while a location mismatch is not', async ({ page }) => {
+  expect(await scoreOf(page, 'lra-data-intern')).toBe(100);
+  // Kestrel only misses the flexible location preference, so it stays Strong fit with no schedule warning.
+  await expect(card(page, 'kae-test-intern').locator('.card-band')).toHaveText('Strong fit');
+  await expect(card(page, 'kae-test-intern')).not.toContainText('Schedule conflict');
+  await page.getByRole('link', { name: 'My preferences' }).click();
+  await page.getByLabel('Class on Tuesday morning').check();
+  await page.getByRole('link', { name: 'See my matches' }).click();
+  await expect(card(page, 'lra-data-intern')).toContainText('Schedule conflict: class schedule');
+  expect(await scoreOf(page, 'lra-data-intern')).toBe(79);
+  const d = await openDetails(page, 'lra-data-intern');
+  await expect(d.locator('.checks > li', { hasText: 'Class schedule' }).locator('.chk-status')).toHaveText('Schedule conflict');
+  await expect(d.getByRole('region', { name: 'Schedule conflict' })).toContainText('1 of 2 shifts overlap');
+});

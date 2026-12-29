@@ -179,9 +179,9 @@
                 <p class="hint" id="p-pay-hint">Yearly salaries are converted at 2,080 hours a year.</p>
               </div>
               <div class="field">
-                <label for="p-hours">Most hours I can work each week</label>
+                <label for="p-hours">Most hours I can work each week (firm limit)</label>
                 <input id="p-hours" type="number" min="1" max="60" step="1" inputmode="numeric" aria-describedby="p-hours-hint">
-                <p class="hint" id="p-hours-hint">Between 1 and 60.</p>
+                <p class="hint" id="p-hours-hint">Between 1 and 60. Listings that can go past this get a schedule conflict.</p>
               </div>
             </div>
           </section>
@@ -251,6 +251,7 @@
         <li><span class="status-dot s-conflict" aria-hidden="true"></span><strong>Conflict:</strong> no points.</li>
       </ul>
       <p>A conflict on degree, major or graduation date means you may not be eligible, so the score is capped at 35 however well the rest fits.</p>
+      <p>Weekly hours and class times are firm limits. Location, pay and career goals are flexible preferences that only lower the score. A listing that can go past your hour limit or overlaps a class gets a schedule conflict warning and is capped at 79, so it is never shown as a Strong fit.</p>
       <p>A score is a guide to where to spend your time. It does not guarantee an interview or a job.</p>
     </div>
   </dialog>
