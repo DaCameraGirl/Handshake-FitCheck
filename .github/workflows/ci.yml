@@ -60,6 +60,11 @@ jobs:
           mkdir -p _site
           cp -r index.html styles.css src assets _site/
           touch _site/.nojekyll
+          # Stamp every script and stylesheet URL with the commit so browsers never mix old and new modules.
+          V="${GITHUB_SHA::7}"
+          sed -i -E "s#(src/app\.js|styles\.css)\"#\1?v=$V\"#g" _site/index.html
+          sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#g" _site/src/*.js
+          grep -q "?v=$V" _site/index.html && grep -q "?v=$V" _site/src/app.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
