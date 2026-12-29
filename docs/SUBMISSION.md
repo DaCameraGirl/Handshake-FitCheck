@@ -7,9 +7,9 @@ Status: prepared for review. Not submitted.
 
 - **Prototype URL:** https://dacameragirl.github.io/Handshake-FitCheck/
 - **Repository URL:** https://github.com/DaCameraGirl/Handshake-FitCheck
-- **Cover screenshot:** `docs/screenshot-desktop.png`
-- **More screenshots:** `docs/screenshot-tablet.png`, `docs/screenshot-mobile.png`, `docs/screenshot-compare.png`
-- **Demo video:** `docs/fitcheck-demo.mp4` (the guided demo, about one minute, no audio)
+- **Cover screenshot:** `docs/screenshot-desktop.png`, also https://dacameragirl.github.io/Handshake-FitCheck/media/screenshot-desktop.png
+- **More screenshots:** https://dacameragirl.github.io/Handshake-FitCheck/media/screenshot-compare.png, https://dacameragirl.github.io/Handshake-FitCheck/media/screenshot-whatif.png, https://dacameragirl.github.io/Handshake-FitCheck/media/screenshot-tablet.png, https://dacameragirl.github.io/Handshake-FitCheck/media/screenshot-mobile.png
+- **Demo video:** https://dacameragirl.github.io/Handshake-FitCheck/media/fitcheck-demo.mp4 (the guided demo, under a minute, no audio). CI records it fresh on every release of `main`.
 
 ## Submission description
 
