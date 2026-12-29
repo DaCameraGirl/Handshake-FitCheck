@@ -10,8 +10,18 @@ import { loadState, saveState, sanitizeProfile, STORAGE_KEY } from '../src/store
 const P = () => structuredClone(SAMPLE_PROFILE);
 const O = (id) => structuredClone(OPPORTUNITIES.find((o) => o.id === id));
 
-test('weights sum to 100', () => {
+test('weights sum to 100 and are even, so half points stay whole', () => {
   assert.equal(Object.values(WEIGHTS).reduce((a, b) => a + b, 0), 100);
+  for (const w of Object.values(WEIGHTS)) assert.equal(w % 2, 0);
+});
+
+test('shown points add up exactly to every uncapped score', () => {
+  for (const o of OPPORTUNITIES) {
+    const r = scoreOpportunity(P(), o);
+    const sum = r.checks.reduce((a, c) => a + c.weight * ({ match: 1, partial: 0.5, unknown: 0.5, conflict: 0 }[c.status]), 0);
+    assert.equal(r.raw, sum, o.id);
+    if (!r.capped) assert.equal(r.score, sum, o.id);
+  }
 });
 
 test('scoring is deterministic', () => {

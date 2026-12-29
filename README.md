@@ -27,14 +27,14 @@ FitCheck adds one focused step to job discovery: before a student applies, every
 | Check | Points |
 | --- | --- |
 | Degree and major (eligibility) | 20 |
-| Graduation date (eligibility) | 15 |
-| Work mode and location | 15 |
-| Pay | 15 |
+| Graduation date (eligibility) | 16 |
+| Work mode and location | 14 |
+| Pay | 16 |
 | Weekly hours | 10 |
-| Class schedule | 15 |
+| Class schedule | 14 |
 | Career goals | 10 |
 
-Fits earns full points, partly fits and not listed earn half, and a conflict earns none. The total is out of 100: 80+ Strong fit, 60 to 79 Good fit, 40 to 59 Partial fit, under 40 Low fit. Yearly salaries convert to hourly at 2,080 hours a year. A full time role that starts after the student graduates is not compared with their current class schedule. The logic is deterministic: the same preferences always produce the same scores. See [`src/scoring.js`](src/scoring.js).
+Fits earns full points, partly fits and not listed earn half, and a conflict earns none. Every weight is even, so the points shown for each check always add up exactly to the score out of 100: 80+ Strong fit, 60 to 79 Good fit, 40 to 59 Partial fit, under 40 Low fit. Yearly salaries convert to hourly at 2,080 hours a year. A full time role that starts after the student graduates is not compared with their current class schedule. The logic is deterministic: the same preferences always produce the same scores. See [`src/scoring.js`](src/scoring.js).
 
 ## 3. Implementation and testing
 
@@ -55,7 +55,7 @@ scripts/            Local static server and static checks
 
 **Verification:**
 
-- `npm test` runs 19 unit tests covering every check, the eligibility cap, unknown information, recalculation after profile changes, search, filters, all four sorts, storage round trips and repair of corrupted storage.
+- `npm test` runs 20 unit tests covering every check, the eligibility cap, unknown information, recalculation after profile changes, search, filters, all four sorts, storage round trips and repair of corrupted storage.
 - `npm run lint` confirms every referenced file and every ARIA or label target exists, and that the notice and attribution are present.
 - `npm run test:e2e` drives the real interface in Chromium at desktop (1440 px), tablet (820 px) and mobile (Pixel 7) sizes. It walks the complete student workflow (review, save, dismiss, undo, edit preferences, reload, restore), checks eligibility and missing information handling, search, filters and sorting, keyboard only use, accessible names, axe WCAG 2.1 AA scans, every link, horizontal overflow and zero console errors or failed requests.
 - GitHub Actions runs all of this on every push and pull request, publishes `main` to GitHub Pages, then runs the browser suite again against the live URL.
