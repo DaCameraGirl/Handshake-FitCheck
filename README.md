@@ -17,6 +17,7 @@ FitCheck adds one focused step to job discovery: before a student applies, every
 
 - **Seven checks per listing:** degree and major, graduation date, work mode and location, pay, weekly hours, class schedule, and career goals.
 - **Eligibility conflicts are loud.** A degree, major or graduation conflict is marked "Eligibility conflict" and caps the score at 35, however good the rest looks.
+- **Firm availability is respected.** Weekly hours and class times are firm limits, while location, pay and career goals are flexible preferences. A listing that can go past the student's hour limit or overlaps a class gets a prominent "Schedule conflict" warning and is capped at 79, so it is never labelled Strong fit.
 - **Missing information is never treated as a match.** If the employer did not list pay, hours, schedule or requirements, the check reads "Not listed", earns half points, and the listing shows how much of the information the employer actually confirmed.
 - **No promises.** Every detail view states that a fit score is a guide, not a guarantee of an interview, offer or employment.
 - **Editable preferences** with a live preview, so students see scores and rankings change as they adjust degree, graduation month, work modes, home city, relocation, minimum pay, hour limit, class schedule, fields and opportunity types.
@@ -34,7 +35,7 @@ FitCheck adds one focused step to job discovery: before a student applies, every
 | Class schedule | 14 |
 | Career goals | 10 |
 
-Fits earns full points, partly fits and not listed earn half, and a conflict earns none. Every weight is even, so the points shown for each check always add up exactly to the score out of 100: 80+ Strong fit, 60 to 79 Good fit, 40 to 59 Partial fit, under 40 Low fit. Yearly salaries convert to hourly at 2,080 hours a year. A full time role that starts after the student graduates is not compared with their current class schedule. The logic is deterministic: the same preferences always produce the same scores. See [`src/scoring.js`](src/scoring.js).
+Fits earns full points, partly fits and not listed earn half, and a conflict earns none. Every weight is even, so the points shown for each check always add up exactly to the score out of 100: 80+ Strong fit, 60 to 79 Good fit, 40 to 59 Partial fit, under 40 Low fit. Yearly salaries convert to hourly at 2,080 hours a year. A full time role that starts after the student graduates is not compared with their current class schedule. A degree, major or graduation conflict caps the score at 35. A firm availability conflict (hours above the limit, a range that can go past it, or any class overlap) caps it at 79, the top of Good fit. The logic is deterministic: the same preferences always produce the same scores. See [`src/scoring.js`](src/scoring.js).
 
 ## 3. Implementation and testing
 
@@ -55,7 +56,7 @@ scripts/            Local static server and static checks
 
 **Verification:**
 
-- `npm test` runs 20 unit tests covering every check, the eligibility cap, unknown information, recalculation after profile changes, search, filters, all four sorts, storage round trips and repair of corrupted storage.
+- `npm test` runs 28 unit tests covering every check, the eligibility cap, the firm availability cap, unknown information, recalculation after profile changes, search, filters, all four sorts, storage round trips and repair of corrupted storage.
 - `npm run lint` confirms every referenced file and every ARIA or label target exists, and that the notice and attribution are present.
 - `npm run test:e2e` drives the real interface in Chromium at desktop (1440 px), tablet (820 px) and mobile (Pixel 7) sizes. It walks the complete student workflow (review, save, dismiss, undo, edit preferences, reload, restore), checks eligibility and missing information handling, search, filters and sorting, keyboard only use, accessible names, axe WCAG 2.1 AA scans, every link, horizontal overflow and zero console errors or failed requests.
 - GitHub Actions runs all of this on every push and pull request, publishes `main` to GitHub Pages, then runs the browser suite again against the live URL.

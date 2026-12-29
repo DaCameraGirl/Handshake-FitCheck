@@ -3,7 +3,7 @@ import {
   DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, SAMPLE_PROFILE,
 } from './data.js';
 import {
-  scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_CAP, CREDIT,
+  scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_CAP, AVAILABILITY_CAP, CREDIT,
   describePay, describeHours, formatMonth, degreeName,
 } from './scoring.js';
 import { loadState, saveState, sanitizeProfile, defaultState } from './store.js';
@@ -38,9 +38,13 @@ function formatDate(iso) {
   return `${MONTH_NAMES[m - 1].slice(0, 3)} ${d}, ${y}`;
 }
 const statusText = (c) => ({
-  match: 'Fits', partial: 'Partly fits', unknown: 'Not listed',
-  conflict: c.eligibility ? 'Eligibility conflict' : 'Conflict',
+  match: 'Fits',
+  partial: c.availability ? 'Can go past your limit' : 'Partly fits',
+  unknown: 'Not listed',
+  conflict: c.eligibility ? 'Eligibility conflict' : c.availability ? 'Schedule conflict' : 'Conflict',
 }[c.status]);
+// A firm limit that is not fully met: an eligibility conflict, or an availability conflict or overrun.
+const isFirmIssue = (c) => (c.eligibility && c.status === 'conflict') || (c.availability && (c.status === 'conflict' || c.status === 'partial'));
 
 /* ---------- Toast ---------- */
 let toastTimer;
@@ -129,14 +133,15 @@ function ring(result, size = '') {
 function flagsHtml(r) {
   const out = [];
   if (r.eligibilityConflicts.length) out.push(`<li class="flag flag-danger">Eligibility conflict: ${esc(r.eligibilityConflicts.map((c) => c.label.toLowerCase()).join(' and '))}</li>`);
+  if (r.availabilityConflicts.length) out.push(`<li class="flag flag-danger">Schedule conflict: ${esc(r.availabilityConflicts.map((c) => c.label.toLowerCase()).join(' and '))}</li>`);
   if (r.missing.length) out.push(`<li class="flag flag-warn">${r.missing.length} detail${r.missing.length > 1 ? 's' : ''} not listed</li>`);
   return out.length ? `<ul class="flags" aria-label="Warnings">${out.join('')}</ul>` : '';
 }
 
 function topReason(r) {
   const order = ['conflict', 'partial', 'unknown'];
-  const elig = r.eligibilityConflicts[0];
-  if (elig) return elig.detail;
+  const firm = r.eligibilityConflicts[0] || r.availabilityConflicts[0];
+  if (firm) return r.eligibilityConflicts[0] ? firm.detail : `${firm.label}: ${firm.detail}`;
   if (r.matches.length === r.checks.length) return 'Every check fits your preferences.';
   for (const s of order) {
     const c = r.checks.find((x) => x.status === s);
@@ -179,7 +184,7 @@ function detailHtml(o, idPrefix) {
   const saved = state.saved.includes(o.id);
   const dismissed = state.dismissed.includes(o.id);
   const fits = r.checks.filter((c) => c.status === 'match').length;
-  const checks = r.checks.map((c) => `<li class="chk s-${c.status}${c.eligibility && c.status === 'conflict' ? ' is-elig' : ''}">
+  const checks = r.checks.map((c) => `<li class="chk s-${c.status}${isFirmIssue(c) ? ' is-elig' : ''}">
       <span class="status-dot s-${c.status}" aria-hidden="true"></span>
       <div>
         <p class="chk-head"><strong>${esc(c.label)}</strong> <span class="chk-status">${statusText(c)}</span> <span class="chk-points">${c.weight * CREDIT[c.status]} of ${c.weight} points</span></p>
@@ -194,7 +199,12 @@ function detailHtml(o, idPrefix) {
   const capped = r.eligibilityConflicts.length
     ? `<section class="callout callout-danger" aria-labelledby="${idPrefix}-elig">
         <h3 id="${idPrefix}-elig">You may not be eligible</h3>
-        <p>${esc(r.eligibilityConflicts.map((c) => c.detail).join(' '))} ${r.capped ? `The score is capped at ${ELIGIBILITY_CAP} (it would be ${r.raw} otherwise).` : ''}</p>
+        <p>${esc(r.eligibilityConflicts.map((c) => c.detail).join(' '))} ${r.capReason === 'eligibility' ? `The score is capped at ${ELIGIBILITY_CAP} (it would be ${r.raw} otherwise).` : ''}</p>
+      </section>` : '';
+  const schedule = r.availabilityConflicts.length
+    ? `<section class="callout callout-danger" aria-labelledby="${idPrefix}-avail">
+        <h3 id="${idPrefix}-avail">Schedule conflict</h3>
+        <p>${esc(r.availabilityConflicts.map((c) => c.detail).join(' '))} Weekly hours and class times are firm limits, so this listing cannot be a Strong fit. ${r.capReason === 'availability' ? `The score is capped at ${AVAILABILITY_CAP} (it would be ${r.raw} otherwise).` : ''}</p>
       </section>` : '';
   const fact = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
   const degree = o.degree
@@ -215,6 +225,7 @@ function detailHtml(o, idPrefix) {
       </div>
     </div>
     ${capped}
+    ${schedule}
     <p class="guarantee">A fit score helps you decide where to spend your time. It is not a promise of an interview or an offer.</p>
     <h3 class="section-title">Why it fits or conflicts</h3>
     <ul class="checks">${checks}</ul>

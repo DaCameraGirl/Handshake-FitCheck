@@ -10,6 +10,11 @@ export const CHECK_LABELS = {
 export const CREDIT = { match: 1, partial: 0.5, unknown: 0.5, conflict: 0 };
 export const ELIGIBILITY_KEYS = ['degree', 'graduation'];
 export const ELIGIBILITY_CAP = 35;
+// Firm availability: weekly hours and class times are limits, not preferences.
+// Location, pay and goals stay flexible preferences that only lower the score.
+export const AVAILABILITY_KEYS = ['hours', 'schedule'];
+// Highest score a listing can show while it goes past firm availability. 79 is the top of Good fit.
+export const AVAILABILITY_CAP = 79;
 export const HOURS_PER_YEAR = 2080;
 
 export const BANDS = [
@@ -67,7 +72,11 @@ export function describeHours(hours) {
 }
 
 function check(key, status, detail) {
-  return { key, label: CHECK_LABELS[key], status, detail, weight: WEIGHTS[key], eligibility: ELIGIBILITY_KEYS.includes(key) };
+  return {
+    key, label: CHECK_LABELS[key], status, detail, weight: WEIGHTS[key],
+    eligibility: ELIGIBILITY_KEYS.includes(key),
+    availability: AVAILABILITY_KEYS.includes(key),
+  };
 }
 
 export function checkDegree(p, o) {
@@ -123,8 +132,8 @@ export function checkHours(p, o) {
   if (!o.hours) return check('hours', 'unknown', 'The employer did not list weekly hours.');
   const cap = Number(p.maxHours) || 0;
   if (o.hours.max <= cap) return check('hours', 'match', `${describeHours(o.hours)}, within your ${cap} hour limit.`);
-  if (o.hours.min <= cap) return check('hours', 'partial', `${describeHours(o.hours)}. Only the low end fits your ${cap} hour limit.`);
-  return check('hours', 'conflict', `${describeHours(o.hours)}, more than your ${cap} hour limit.`);
+  if (o.hours.min <= cap) return check('hours', 'partial', `${describeHours(o.hours)}. Weeks above ${cap} hours would go past your firm ${cap} hour limit.`);
+  return check('hours', 'conflict', `${describeHours(o.hours)}, more than your firm ${cap} hour limit.`);
 }
 
 export function checkSchedule(p, o) {
@@ -137,8 +146,8 @@ export function checkSchedule(p, o) {
   const busy = new Set(p.classes);
   const clashes = s.shifts.filter((slot) => busy.has(slot));
   if (clashes.length === 0) return check('schedule', 'match', `Shifts on ${listJoin(s.shifts.map(slotLabel))} avoid all of your classes.`);
-  const detail = `${clashes.length} of ${s.shifts.length} shifts overlap your classes: ${listJoin(clashes.map(slotLabel))}.`;
-  return check('schedule', clashes.length * 2 <= s.shifts.length ? 'partial' : 'conflict', detail);
+  // Class times are firm, so any overlap is a conflict, not a partial fit.
+  return check('schedule', 'conflict', `${clashes.length} of ${s.shifts.length} shifts overlap your classes: ${listJoin(clashes.map(slotLabel))}.`);
 }
 
 export function checkGoals(p, o) {
@@ -160,18 +169,30 @@ export function scoreOpportunity(profile, opp) {
   const checks = CHECKS.map((fn) => fn(profile, opp));
   const raw = Math.round(checks.reduce((sum, c) => sum + c.weight * CREDIT[c.status], 0));
   const eligibilityConflicts = checks.filter((c) => c.eligibility && c.status === 'conflict');
+  // Any firm availability check that is not fully met (conflict, or a range that can go past the limit).
+  const availabilityConflicts = checks.filter((c) => c.availability && (c.status === 'conflict' || c.status === 'partial'));
   const missing = checks.filter((c) => c.status === 'unknown');
-  const capped = eligibilityConflicts.length > 0 && raw > ELIGIBILITY_CAP;
-  const score = capped ? ELIGIBILITY_CAP : raw;
+  let score = raw;
+  let capReason = null;
+  if (eligibilityConflicts.length && raw > ELIGIBILITY_CAP) {
+    score = ELIGIBILITY_CAP;
+    capReason = 'eligibility';
+  } else if (availabilityConflicts.length && raw > AVAILABILITY_CAP) {
+    score = AVAILABILITY_CAP;
+    capReason = 'availability';
+  }
+  const capped = capReason !== null;
   const knownWeight = checks.filter((c) => c.status !== 'unknown').reduce((s, c) => s + c.weight, 0);
   return {
     id: opp.id,
     score,
     raw,
     capped,
+    capReason,
     band: bandFor(score),
     checks,
     eligibilityConflicts,
+    availabilityConflicts,
     missing,
     confirmedShare: knownWeight, // weights sum to 100, so this is a percent
     matches: checks.filter((c) => c.status === 'match'),

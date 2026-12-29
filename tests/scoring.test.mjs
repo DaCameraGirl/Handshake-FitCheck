@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OPPORTUNITIES, SAMPLE_PROFILE } from '../src/data.js';
 import {
+  AVAILABILITY_CAP, AVAILABILITY_KEYS,
   scoreOpportunity, scoreAll, selectOpportunities, DEFAULT_FILTERS, WEIGHTS, ELIGIBILITY_CAP,
   checkDegree, checkGraduation, checkLocation, checkPay, checkHours, checkSchedule, checkGoals, hourlyRange,
 } from '../src/scoring.js';
@@ -134,7 +135,9 @@ test('class schedule conflicts recalculate when classes change', () => {
   assert.equal(r1.status, 'conflict');
   assert.match(r1.detail, /2 of 3 shifts/);
   p.classes = p.classes.filter((c) => c !== 'Wed-morning');
-  assert.equal(checkSchedule(p, it).status, 'partial');
+  // Class times are firm: even one overlapping shift is a conflict.
+  assert.equal(checkSchedule(p, it).status, 'conflict');
+  assert.match(checkSchedule(p, it).detail, /1 of 3 shifts/);
   p.classes = [];
   assert.equal(checkSchedule(p, it).status, 'match');
   assert.equal(checkSchedule(P(), O('hlh-ux-intern')).status, 'unknown');
@@ -224,4 +227,92 @@ test('all listing data is internally consistent', () => {
     assert.match(o.posted, /^\d{4}-\d{2}-\d{2}$/);
     if (o.workMode && o.workMode !== 'remote') assert.ok(o.city, `${o.id} needs a city`);
   }
+});
+
+// ---- Firm availability vs flexible preferences (regression tests) ----
+
+test('hours above the firm weekly limit flag a schedule conflict and block Strong fit', () => {
+  const r = scoreOpportunity(P(), O('lfa-ml-intern')); // 25 to 30 hours, limit 20
+  assert.equal(r.checks.find((c) => c.key === 'hours').status, 'conflict');
+  assert.deepEqual(r.availabilityConflicts.map((c) => c.key), ['hours']);
+  assert.ok(r.raw >= 80, 'would have been Strong fit without the rule');
+  assert.equal(r.score, AVAILABILITY_CAP);
+  assert.equal(r.capReason, 'availability');
+  assert.notEqual(r.band.id, 'strong');
+});
+
+test('an hours range that can go past the limit is also flagged and not Strong fit', () => {
+  const r = scoreOpportunity(P(), O('bps-swe-intern')); // 20 to 25 hours, limit 20
+  assert.equal(r.checks.find((c) => c.key === 'hours').status, 'partial');
+  assert.equal(r.availabilityConflicts.length, 1);
+  assert.equal(r.raw, 95);
+  assert.equal(r.score, 79);
+  assert.equal(r.band.id, 'good');
+  assert.match(r.checks.find((c) => c.key === 'hours').detail, /firm 20 hour limit/);
+});
+
+test('raising the firm hour limit clears the conflict and restores Strong fit', () => {
+  const p = P();
+  p.maxHours = 30;
+  for (const id of ['lfa-ml-intern', 'bps-swe-intern']) {
+    const r = scoreOpportunity(p, O(id));
+    assert.equal(r.availabilityConflicts.length, 0, id);
+    assert.equal(r.capped, false, id);
+    assert.equal(r.band.id, 'strong', id);
+  }
+});
+
+test('a single class overlap is a schedule conflict and blocks Strong fit', () => {
+  const p = P();
+  p.classes = [...p.classes, 'Tue-morning']; // Lumen Ridge shifts are Tue and Thu mornings
+  const r = scoreOpportunity(p, O('lra-data-intern'));
+  assert.equal(r.checks.find((c) => c.key === 'schedule').status, 'conflict');
+  assert.deepEqual(r.availabilityConflicts.map((c) => c.key), ['schedule']);
+  assert.equal(r.score, AVAILABILITY_CAP);
+  assert.notEqual(r.band.id, 'strong');
+});
+
+test('flexible preferences lower the score but never trigger the availability cap', () => {
+  const r = scoreOpportunity(P(), O('kae-test-intern')); // location conflict only (Dayton, no relocation)
+  assert.equal(r.checks.find((c) => c.key === 'location').status, 'conflict');
+  assert.equal(r.availabilityConflicts.length, 0);
+  assert.equal(r.capped, false);
+  assert.equal(r.band.id, 'strong');
+  const pay = scoreOpportunity(P(), O('gpu-nlp-ra')); // pay below minimum only
+  assert.equal(pay.availabilityConflicts.length, 0);
+  assert.equal(pay.band.id, 'strong');
+});
+
+test('unlisted hours or schedule are flagged as missing, not as a schedule conflict', () => {
+  const r = scoreOpportunity(P(), O('mgp-lab-intern'));
+  assert.equal(r.availabilityConflicts.length, 0);
+  assert.ok(r.missing.some((c) => c.key === 'hours'));
+  assert.ok(r.missing.some((c) => c.key === 'schedule'));
+});
+
+test('the eligibility cap still wins over the availability cap', () => {
+  const r = scoreOpportunity(P(), O('qsc-fin-analyst')); // major conflict and 40+ hours
+  assert.ok(r.availabilityConflicts.length > 0);
+  assert.equal(r.capReason, 'eligibility');
+  assert.equal(r.score, 35);
+});
+
+test('no listing with a firm availability issue is ever Strong fit, across many profiles', () => {
+  assert.deepEqual(AVAILABILITY_KEYS, ['hours', 'schedule']);
+  const slots = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].flatMap((d) => ['morning', 'afternoon'].map((b) => `${d}-${b}`));
+  let checked = 0;
+  for (const maxHours of [5, 10, 15, 20, 25, 30, 40, 60]) {
+    for (let i = 0; i < slots.length; i++) {
+      const p = P();
+      p.maxHours = maxHours;
+      p.classes = slots.slice(0, i);
+      p.gradMonth = i % 2 ? '2027-05' : '2028-05';
+      for (const o of OPPORTUNITIES) {
+        const r = scoreOpportunity(p, o);
+        if (r.availabilityConflicts.length) assert.notEqual(r.band.id, 'strong', `${o.id} hours ${maxHours}`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 1000);
 });
