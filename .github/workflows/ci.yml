@@ -43,7 +43,9 @@ jobs:
           for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://localhost:4173/ > /dev/null && break; sleep 1; done
           node scripts/capture.mjs
       - name: Convert the demo video to MP4
-        run: ffmpeg -loglevel error -y -i media/fitcheck-demo.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart media/fitcheck-demo.mp4
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          ffmpeg -loglevel error -y -i media/fitcheck-demo.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart media/fitcheck-demo.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: fitcheck-media
@@ -78,6 +80,7 @@ jobs:
           node scripts/serve.mjs &
           for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://localhost:4173/ > /dev/null && break; sleep 1; done
           node scripts/capture.mjs
+          sudo apt-get install -y -qq ffmpeg > /dev/null
           ffmpeg -loglevel error -y -i media/fitcheck-demo.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart media/fitcheck-demo.mp4
       - name: Collect site files
         run: |
