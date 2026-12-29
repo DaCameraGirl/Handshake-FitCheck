@@ -1,7 +1,8 @@
 // Deterministic compatibility scoring. Pure functions only: same profile + same listing = same result.
 import { DAY_NAMES, OPPORTUNITY_TYPES } from './data.js';
 
-export const WEIGHTS = { degree: 20, graduation: 15, location: 15, pay: 15, hours: 10, schedule: 15, goals: 10 };
+// Every weight is even, so half points are whole numbers and the shown points always add up to the score.
+export const WEIGHTS = { degree: 20, graduation: 16, location: 14, pay: 16, hours: 10, schedule: 14, goals: 10 };
 export const CHECK_LABELS = {
   degree: 'Degree and major', graduation: 'Graduation date', location: 'Work mode and location',
   pay: 'Pay', hours: 'Weekly hours', schedule: 'Class schedule', goals: 'Career goals',

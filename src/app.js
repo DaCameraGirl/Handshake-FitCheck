@@ -3,7 +3,7 @@ import {
   DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, SAMPLE_PROFILE,
 } from './data.js';
 import {
-  scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_CAP,
+  scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_CAP, CREDIT,
   describePay, describeHours, formatMonth, degreeName,
 } from './scoring.js';
 import { loadState, saveState, sanitizeProfile, defaultState } from './store.js';
@@ -182,7 +182,7 @@ function detailHtml(o, idPrefix) {
   const checks = r.checks.map((c) => `<li class="chk s-${c.status}${c.eligibility && c.status === 'conflict' ? ' is-elig' : ''}">
       <span class="status-dot s-${c.status}" aria-hidden="true"></span>
       <div>
-        <p class="chk-head"><strong>${esc(c.label)}</strong> <span class="chk-status">${statusText(c)}</span> <span class="chk-points">${Math.round(c.weight * ({ match: 1, partial: 0.5, unknown: 0.5, conflict: 0 }[c.status]))} of ${c.weight} points</span></p>
+        <p class="chk-head"><strong>${esc(c.label)}</strong> <span class="chk-status">${statusText(c)}</span> <span class="chk-points">${c.weight * CREDIT[c.status]} of ${c.weight} points</span></p>
         <p class="chk-detail">${esc(c.detail)}</p>
       </div>
     </li>`).join('');

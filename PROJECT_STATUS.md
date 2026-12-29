@@ -10,7 +10,7 @@ Last updated: 2026-12-29
 | Preferences with live preview and localStorage | Done |
 | Responsive desktop, tablet and mobile layouts | Done |
 | Accessibility: keyboard, labels, live regions, axe AA scan | Done |
-| Unit tests (`npm test`) | 19 passing |
+| Unit tests (`npm test`) | 20 passing |
 | Browser tests (`npm run test:e2e`, 3 viewports) | Run in CI |
 | GitHub Pages deploy and live verification | See latest Actions run |
 | Challenge submission | Prepared, not submitted. Waiting on Angela's approval. |

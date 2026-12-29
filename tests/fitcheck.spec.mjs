@@ -146,7 +146,12 @@ test('missing employer information is flagged and never shown as confirmed', asy
   const degree = d.locator('.checks > li', { hasText: 'Degree and major' });
   await expect(degree.locator('.chk-status')).toHaveText('Not listed');
   await expect(d.locator('.checks .chk-status', { hasText: 'Not listed' })).toHaveCount(5);
-  await expect(d).toContainText('Employer listed 25% of the details');
+  await expect(d).toContainText('Employer listed 24% of the details');
+  // Points shown per check add up exactly to the score (half points are not rounded).
+  const pts = await d.locator('.chk-points').allTextContents();
+  const total = pts.reduce((sum, t) => sum + Number(t.split(' ')[0]), 0);
+  expect(total).toBe(38);
+  await expect(degree.locator('.chk-points')).toHaveText('10 of 20 points');
   await closeDetails(page);
   await openFilters(page);
   await page.getByLabel('Only listings with complete details').check();
