@@ -1,50 +1,61 @@
 import {
   OPPORTUNITIES, OPPORTUNITY_TYPES, WORK_MODES, DEGREE_LEVELS, MAJORS, CAREER_FIELDS, CITIES,
-  DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, SAMPLE_PROFILE,
+  DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, SAMPLE_PROFILE, SCENARIOS, AUTHORIZATION, TRACKER_STAGES,
 } from './data.js';
 import {
-  scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_CAP, AVAILABILITY_CAP, CREDIT,
+  scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_KEYS,
   describePay, describeHours, formatMonth, degreeName,
 } from './scoring.js';
-import { loadState, saveState, sanitizeProfile, defaultState } from './store.js';
+import { loadState, saveState, sanitizeProfile, defaultState, MAX_COMPARE, STORAGE_KEY } from './store.js';
+import { weeklySchedule, compensation, recruiterQuestions, readinessReport, whatIf, profileDiff, formatDay } from './insights.js';
+import {
+  esc, typeLabel, modeLabel, TABS, statusText, ring, placeText, readinessBadge, detailHtml,
+} from './detail.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const byId = new Map(OPPORTUNITIES.map((o) => [o.id, o]));
-const typeLabel = (id) => OPPORTUNITY_TYPES.find((t) => t.id === id)?.label || id;
-const modeLabel = (id) => WORK_MODES.find((m) => m.id === id)?.label || 'Work mode not listed';
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const narrow = window.matchMedia('(max-width: 1099px)');
+const copyOf = (o) => JSON.parse(JSON.stringify(o));
 
-const state = loadState();
+let state = loadState();
 if (!SORTS[state.sort]) state.sort = 'fit';
-let scores = scoreAll(state.profile, OPPORTUNITIES);
-let filters = structuredClone(DEFAULT_FILTERS);
+let scores;
+let filters = copyOf(DEFAULT_FILTERS);
 let view = 'discover';
 let selectedId = null;
+let dialogId = null;
+let detailTab = 'overview';
 let lastTrigger = null;
 let undo = null;
+let tour = null; // { step, snapshot } while the guided demo runs
+
+// What if simulation. The draft is never saved until the student selects Apply.
+let draft;
+let draftScores;
+let draftImpact = [];
 
 function persist() {
-  saveState(state);
+  if (!tour) saveState(state);
 }
 function recompute() {
   scores = scoreAll(state.profile, OPPORTUNITIES);
+  resetDraft();
 }
-
-function formatDate(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return `${MONTH_NAMES[m - 1].slice(0, 3)} ${d}, ${y}`;
+function resetDraft() {
+  draft = copyOf(state.profile);
+  recomputeDraft();
 }
-const statusText = (c) => ({
-  match: 'Fits',
-  partial: c.availability ? 'Can go past your limit' : 'Partly fits',
-  unknown: 'Not listed',
-  conflict: c.eligibility ? 'Eligibility conflict' : c.availability ? 'Schedule conflict' : 'Conflict',
-}[c.status]);
-// A firm limit that is not fully met: an eligibility conflict, or an availability conflict or overrun.
-const isFirmIssue = (c) => (c.eligibility && c.status === 'conflict') || (c.availability && (c.status === 'conflict' || c.status === 'partial'));
+function recomputeDraft() {
+  draft = sanitizeProfile(draft);
+  draftScores = scoreAll(draft, OPPORTUNITIES);
+  draftImpact = whatIf(state.profile, draft, OPPORTUNITIES);
+}
+const ctx = () => ({
+  profile: state.profile, state, scores, draft, draftScores, draftImpact, byId,
+  draftChanges: profileDiff(state.profile, draft),
+});
 
 /* ---------- Toast ---------- */
 let toastTimer;
@@ -65,26 +76,52 @@ $('#toast').addEventListener('click', (e) => {
   }
 });
 
-/* ---------- Saved and dismissed ---------- */
-function toggleSave(id) {
+/* ---------- Tracker, compare and dismissed ---------- */
+const stageLabel = (id) => TRACKER_STAGES.find((s) => s.id === id)?.label || 'Not tracked';
+function setStage(id, stage, { quiet = false } = {}) {
   const o = byId.get(id);
-  if (state.saved.includes(id)) {
-    state.saved = state.saved.filter((x) => x !== id);
-    toast(`Removed ${o.title} from saved.`);
-  } else {
-    state.saved.push(id);
+  const before = state.tracker[id];
+  if (stage) {
+    state.tracker[id] = stage;
     state.dismissed = state.dismissed.filter((x) => x !== id);
-    toast(`Saved ${o.title}.`);
+  } else delete state.tracker[id];
+  persist();
+  render({ keepFocus: true });
+  if (!quiet) {
+    toast(stage ? `${o.title} is now in ${stageLabel(stage)}.` : `Removed ${o.title} from your tracker.`, () => {
+      if (before) state.tracker[id] = before;
+      else delete state.tracker[id];
+      persist();
+      render();
+    });
+  }
+}
+function toggleSave(id) {
+  setStage(id, state.tracker[id] ? null : 'saved');
+}
+function toggleCompare(id) {
+  const o = byId.get(id);
+  if (state.compare.includes(id)) {
+    state.compare = state.compare.filter((x) => x !== id);
+    toast(`Removed ${o.title} from the comparison.`);
+  } else if (state.compare.length >= MAX_COMPARE) {
+    toast(`You can compare up to ${MAX_COMPARE} listings. Remove one first.`);
+    return;
+  } else {
+    state.compare.push(id);
+    toast(`Added ${o.title} to the comparison (${state.compare.length} of ${MAX_COMPARE}).`);
   }
   persist();
   render({ keepFocus: true });
 }
 function dismiss(id) {
   const o = byId.get(id);
-  const wasSaved = state.saved.includes(id);
+  const stage = state.tracker[id];
+  const wasComparing = state.compare.includes(id);
   const focusNext = nextFocusTarget(id);
   state.dismissed.push(id);
-  state.saved = state.saved.filter((x) => x !== id);
+  delete state.tracker[id];
+  state.compare = state.compare.filter((x) => x !== id);
   if (selectedId === id) selectedId = null;
   persist();
   closeDialog($('#detail-dialog'), false);
@@ -92,7 +129,8 @@ function dismiss(id) {
   focusNext();
   toast(`Dismissed ${o.title}.`, () => {
     state.dismissed = state.dismissed.filter((x) => x !== id);
-    if (wasSaved) state.saved.push(id);
+    if (stage) state.tracker[id] = stage;
+    if (wasComparing && state.compare.length < MAX_COMPARE) state.compare.push(id);
     persist();
     render();
   });
@@ -120,14 +158,8 @@ function nextFocusTarget(id) {
 
 /* ---------- List views ---------- */
 function collection() {
-  if (view === 'saved') return OPPORTUNITIES.filter((o) => state.saved.includes(o.id) && !state.dismissed.includes(o.id));
   if (view === 'dismissed') return OPPORTUNITIES.filter((o) => state.dismissed.includes(o.id));
   return OPPORTUNITIES.filter((o) => !state.dismissed.includes(o.id));
-}
-
-function ring(result, size = '') {
-  const b = result.band;
-  return `<div class="ring band-${b.id} ${size}" style="--p:${result.score}" role="img" aria-label="Fit score ${result.score} out of 100, ${b.label}"><span aria-hidden="true">${result.score}</span></div>`;
 }
 
 function flagsHtml(r) {
@@ -139,11 +171,10 @@ function flagsHtml(r) {
 }
 
 function topReason(r) {
-  const order = ['conflict', 'partial', 'unknown'];
   const firm = r.eligibilityConflicts[0] || r.availabilityConflicts[0];
   if (firm) return r.eligibilityConflicts[0] ? firm.detail : `${firm.label}: ${firm.detail}`;
   if (r.matches.length === r.checks.length) return 'Every check fits your preferences.';
-  for (const s of order) {
+  for (const s of ['conflict', 'partial', 'unknown']) {
     const c = r.checks.find((x) => x.status === s);
     if (c) return `${c.label}: ${c.detail}`;
   }
@@ -152,108 +183,39 @@ function topReason(r) {
 
 function cardHtml(o) {
   const r = scores.get(o.id);
-  const saved = state.saved.includes(o.id);
+  const stage = state.tracker[o.id];
   const dismissed = state.dismissed.includes(o.id);
-  const place = o.workMode === 'remote' ? 'Remote' : o.workMode ? `${modeLabel(o.workMode)}, ${o.city}` : 'Work mode not listed';
+  const comparing = state.compare.includes(o.id);
+  const name = `${esc(o.title)} at ${esc(o.employer)}`;
   return `<li class="card${o.id === selectedId ? ' is-selected' : ''}" data-id="${o.id}">
     ${ring(r)}
     <div class="card-main">
-      <p class="card-band band-text-${r.band.id}">${r.band.label}</p>
+      <p class="card-band band-text-${r.band.id}">${r.band.label}${stage ? ` <span class="stage-tag">${stageLabel(stage)}</span>` : ''}</p>
       <h3 class="card-title"><button type="button" class="link-btn" data-open="${o.id}" aria-haspopup="${narrow.matches ? 'dialog' : 'false'}">${esc(o.title)}</button></h3>
       <p class="card-emp">${esc(o.employer)} <span aria-hidden="true">·</span> ${typeLabel(o.type)}</p>
       <ul class="meta">
-        <li>${esc(place)}</li>
+        <li>${esc(placeText(o))}</li>
         <li>${esc(describePay(o.pay))}</li>
         <li>${esc(describeHours(o.hours))}</li>
-        <li>Apply by ${formatDate(o.deadline)}</li>
+        <li>Apply by ${formatDay(o.deadline)}</li>
       </ul>
       <p class="card-why">${esc(topReason(r))}</p>
       ${flagsHtml(r)}
     </div>
     <div class="card-actions">
       ${dismissed
-        ? `<button type="button" class="btn btn-secondary btn-sm" data-restore="${o.id}" aria-label="Restore ${esc(o.title)} at ${esc(o.employer)}">Restore</button>`
-        : `<button type="button" class="btn btn-sm ${saved ? 'btn-saved' : 'btn-secondary'}" data-save="${o.id}" aria-pressed="${saved}" aria-label="Save ${esc(o.title)} at ${esc(o.employer)}">${saved ? 'Saved' : 'Save'}</button>
-           <button type="button" class="btn btn-ghost btn-sm" data-dismiss="${o.id}" aria-label="Dismiss ${esc(o.title)} at ${esc(o.employer)}">Dismiss</button>`}
+        ? `<button type="button" class="btn btn-secondary btn-sm" data-restore="${o.id}" aria-label="Restore ${name}">Restore</button>`
+        : `<button type="button" class="btn btn-sm ${stage ? 'btn-saved' : 'btn-secondary'}" data-save="${o.id}" aria-pressed="${Boolean(stage)}" aria-label="Save ${name}">${stage ? 'Saved' : 'Save'}</button>
+           <button type="button" class="btn btn-ghost btn-sm" data-compare="${o.id}" aria-pressed="${comparing}" aria-label="Compare ${name}">${comparing ? 'Comparing' : 'Compare'}</button>
+           <button type="button" class="btn btn-ghost btn-sm" data-dismiss="${o.id}" aria-label="Dismiss ${name}">Dismiss</button>`}
     </div>
   </li>`;
 }
 
-function detailHtml(o, idPrefix) {
-  const r = scores.get(o.id);
-  const saved = state.saved.includes(o.id);
-  const dismissed = state.dismissed.includes(o.id);
-  const fits = r.checks.filter((c) => c.status === 'match').length;
-  const checks = r.checks.map((c) => `<li class="chk s-${c.status}${isFirmIssue(c) ? ' is-elig' : ''}">
-      <span class="status-dot s-${c.status}" aria-hidden="true"></span>
-      <div>
-        <p class="chk-head"><strong>${esc(c.label)}</strong> <span class="chk-status">${statusText(c)}</span> <span class="chk-points">${c.weight * CREDIT[c.status]} of ${c.weight} points</span></p>
-        <p class="chk-detail">${esc(c.detail)}</p>
-      </div>
-    </li>`).join('');
-  const missing = r.missing.length
-    ? `<section class="callout callout-warn" aria-labelledby="${idPrefix}-missing">
-        <h3 id="${idPrefix}-missing">Missing employer information</h3>
-        <p>${esc(o.employer)} did not list: ${esc(r.missing.map((c) => c.label.toLowerCase()).join(', '))}. These count as half points and are not treated as confirmed. Ask the recruiter before you apply.</p>
-      </section>` : '';
-  const capped = r.eligibilityConflicts.length
-    ? `<section class="callout callout-danger" aria-labelledby="${idPrefix}-elig">
-        <h3 id="${idPrefix}-elig">You may not be eligible</h3>
-        <p>${esc(r.eligibilityConflicts.map((c) => c.detail).join(' '))} ${r.capReason === 'eligibility' ? `The score is capped at ${ELIGIBILITY_CAP} (it would be ${r.raw} otherwise).` : ''}</p>
-      </section>` : '';
-  const schedule = r.availabilityConflicts.length
-    ? `<section class="callout callout-danger" aria-labelledby="${idPrefix}-avail">
-        <h3 id="${idPrefix}-avail">Schedule conflict</h3>
-        <p>${esc(r.availabilityConflicts.map((c) => c.detail).join(' '))} Weekly hours and class times are firm limits, so this listing cannot be a Strong fit. ${r.capReason === 'availability' ? `The score is capped at ${AVAILABILITY_CAP} (it would be ${r.raw} otherwise).` : ''}</p>
-      </section>` : '';
-  const fact = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
-  const degree = o.degree
-    ? `${o.degree.levels.map(degreeName).join(' or ')}. ${o.degree.majors === 'any' ? 'Any major' : `${o.degree.majorsRequired ? 'Requires' : 'Prefers'} ${o.degree.majors.join(', ')}`}`
-    : 'Not listed';
-  const sched = !o.schedule ? 'Not listed' : o.schedule.flexible ? 'Flexible' : o.schedule.shifts.map((s) => { const [d, b] = s.split('-'); return `${d} ${b}`; }).join(', ');
-  return `<article class="detail">
-    <p class="eyebrow">${typeLabel(o.type)} <span aria-hidden="true">·</span> Posted ${formatDate(o.posted)}</p>
-    <h2 id="${idPrefix}-title" tabindex="-1">${esc(o.title)}</h2>
-    <p class="detail-emp">${esc(o.employer)} <span aria-hidden="true">·</span> Recruiter: ${esc(o.recruiter)}</p>
-    <div class="detail-score">
-      ${ring(r, 'ring-lg')}
-      <div>
-        <p class="detail-band band-text-${r.band.id}">${r.band.label}</p>
-        <p>${fits} of ${r.checks.length} checks fit your preferences.</p>
-        <div class="confirm-bar" role="img" aria-label="Employer listed ${r.confirmedShare} percent of the details FitCheck checks"><span style="width:${r.confirmedShare}%"></span></div>
-        <p class="hint">Employer listed ${r.confirmedShare}% of the details FitCheck checks.</p>
-      </div>
-    </div>
-    ${capped}
-    ${schedule}
-    <p class="guarantee">A fit score helps you decide where to spend your time. It is not a promise of an interview or an offer.</p>
-    <h3 class="section-title">Why it fits or conflicts</h3>
-    <ul class="checks">${checks}</ul>
-    ${missing}
-    <h3 class="section-title">About the role</h3>
-    <p>${esc(o.summary)}</p>
-    <dl class="facts">
-      ${fact('Location', o.workMode === 'remote' ? 'Remote' : o.workMode ? `${modeLabel(o.workMode)} in ${o.city}` : 'Not listed')}
-      ${fact('Pay', describePay(o.pay))}
-      ${fact('Hours', describeHours(o.hours))}
-      ${fact('Schedule', sched)}
-      ${fact('Degree', degree)}
-      ${fact('Graduation window', o.grad ? `${formatMonth(o.grad.from)} to ${formatMonth(o.grad.to)}` : 'Not listed')}
-      ${fact('Starts', formatMonth(o.start))}
-      ${fact('Apply by', formatDate(o.deadline))}
-    </dl>
-    <div class="detail-actions">
-      ${dismissed
-        ? `<button type="button" class="btn btn-primary" data-restore="${o.id}">Restore to Discover</button>`
-        : `<button type="button" class="btn ${saved ? 'btn-saved' : 'btn-primary'}" data-save="${o.id}" aria-pressed="${saved}">${saved ? 'Saved' : 'Save'}</button>
-           <button type="button" class="btn btn-ghost" data-dismiss="${o.id}">Dismiss</button>`}
-      <button type="button" class="btn btn-ghost" data-copy="${o.id}">Copy fit summary</button>
-    </div>
-  </article>`;
-}
-
 function renderChips() {
   const p = state.profile;
+  const scen = SCENARIOS.find((s) => s.id === state.scenario);
+  $('#hero-student').textContent = scen && !profileDiff(p, scen.profile).length ? `${p.name}, sample ${scen.label.toLowerCase()} student` : `${p.name}, custom preferences`;
   const chips = [
     `${degreeName(p.degreeLevel)}, ${p.major}`,
     `Graduating ${formatMonth(p.gradMonth)}`,
@@ -262,27 +224,36 @@ function renderChips() {
     `$${p.minHourly}+ an hour`,
     `Up to ${p.maxHours} hours a week`,
     `${p.classes.length} class block${p.classes.length === 1 ? '' : 's'}`,
-  ];
+    p.jobBlocks.length ? `${p.jobBlocks.length} current job block${p.jobBlocks.length === 1 ? '' : 's'}` : null,
+    p.authorization === 'needs-sponsorship' ? 'Needs visa sponsorship' : null,
+  ].filter(Boolean);
   $('#profile-chips').innerHTML = chips.map((c) => `<li class="chip">${esc(c)}</li>`).join('');
 }
 
-function renderList({ keepFocus = false } = {}) {
-  const active = document.activeElement;
-  const activeKey = active && (active.dataset.save || active.dataset.open || active.id);
-  const activeAttr = active?.dataset.save ? 'data-save' : active?.dataset.open ? 'data-open' : null;
-  const inDetail = active && active.closest && active.closest('#detail-pane, #detail-dialog');
+function renderHeroStats(all) {
+  const rs = all.map((o) => scores.get(o.id));
+  const stats = [
+    ['Strong fit', rs.filter((r) => r.score >= 80).length, 'strong'],
+    ['Good or better', rs.filter((r) => r.score >= 60).length, 'good'],
+    ['Eligibility conflicts', rs.filter((r) => r.eligibilityConflicts.length).length, 'low'],
+    ['Schedule conflicts', rs.filter((r) => r.availabilityConflicts.length).length, 'low'],
+    ['Missing details', rs.filter((r) => r.missing.length).length, 'partial'],
+  ];
+  $('#hero-stats').innerHTML = stats.map(([l, n, b]) => `<li class="stat stat-${b}"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></li>`).join('');
+}
 
+function renderList({ keepFocus = false } = {}) {
   const base = collection();
   const list = selectOpportunities(base, scores, filters, state.sort);
-  const titles = { discover: 'Opportunities that fit you', saved: 'Saved opportunities', dismissed: 'Dismissed opportunities' };
-  $('#hero-eyebrow').textContent = { discover: 'Discover', saved: 'Saved', dismissed: 'Dismissed' }[view];
-  $('#list-heading').textContent = titles[view];
+  $('#hero-eyebrow').textContent = view === 'dismissed' ? 'Dismissed' : 'Discover';
+  $('#list-heading').textContent = view === 'dismissed' ? 'Dismissed opportunities' : 'Opportunities that fit you';
   const allDiscover = OPPORTUNITIES.filter((o) => !state.dismissed.includes(o.id));
   const good = allDiscover.filter((o) => scores.get(o.id).score >= 60).length;
   $('#hero-sub').textContent = view === 'discover'
-    ? `Hi ${state.profile.name}. ${good} of ${allDiscover.length} opportunities are a good fit or better for you.`
-    : view === 'saved' ? 'Your shortlist, scored against your current preferences.'
-      : 'Listings you set aside. Restore any of them to put them back in Discover.';
+    ? `Hi ${state.profile.name}. ${good} of ${allDiscover.length} opportunities are a good fit or better for you. Every score shows its reasons.`
+    : 'Listings you set aside. Restore any of them to put them back in Discover.';
+  $('#hero-stats').hidden = view !== 'discover';
+  if (view === 'discover') renderHeroStats(allDiscover);
   renderChips();
 
   $('#cards').innerHTML = list.map(cardHtml).join('');
@@ -291,56 +262,92 @@ function renderList({ keepFocus = false } = {}) {
     const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
     empty.hidden = false;
     if (base.length && filtered) empty.innerHTML = '<h3>No opportunities match these filters</h3><p>Try a wider search or fewer filters.</p><button type="button" class="btn btn-secondary" data-clear-filters>Clear filters</button>';
-    else if (view === 'saved') empty.innerHTML = '<h3>Nothing saved yet</h3><p>Select Save on any opportunity to keep it here.</p><a class="btn btn-secondary" href="#discover">Browse opportunities</a>';
     else if (view === 'dismissed') empty.innerHTML = '<h3>Nothing dismissed</h3><p>Listings you dismiss move here so Discover stays focused.</p><a class="btn btn-secondary" href="#discover">Browse opportunities</a>';
     else empty.innerHTML = '<h3>You dismissed every listing</h3><p>Restore some from the Dismissed tab.</p><a class="btn btn-secondary" href="#dismissed">Open Dismissed</a>';
   } else {
     empty.hidden = true;
     empty.innerHTML = '';
   }
-  const word = view === 'discover' ? 'opportunit' : `${view} opportunit`;
+  const word = view === 'discover' ? 'opportunit' : 'dismissed opportunit';
   $('#result-count').textContent = `Showing ${list.length} of ${base.length} ${word}${base.length === 1 ? 'y' : 'ies'}, sorted by ${SORTS[state.sort].label.toLowerCase()}.`;
 
-  // Desktop detail pane keeps a selection; it falls back to the first visible listing.
   if (!list.some((o) => o.id === selectedId)) selectedId = narrow.matches ? null : list[0]?.id || null;
   $$('#cards > li').forEach((li) => li.classList.toggle('is-selected', li.dataset.id === selectedId));
-  const pane = $('#detail-pane-body');
-  pane.innerHTML = selectedId ? detailHtml(byId.get(selectedId), 'pane') : '<p class="pane-empty">Select an opportunity to see why it fits.</p>';
-  if ($('#detail-dialog').open && dialogId) $('#detail-dialog-body').innerHTML = detailHtml(byId.get(dialogId), 'dlg-detail');
+  renderDetail(keepFocus);
+}
 
-  if (keepFocus && activeKey && activeAttr) {
-    const scope = inDetail ? (inDetail.id === 'detail-dialog' ? '#detail-dialog' : '#detail-pane') : '#cards';
-    const again = $(`${scope} [${activeAttr}="${activeKey}"]`);
-    if (again) again.focus();
+/* ---------- Detail rendering with focus kept ---------- */
+const FOCUS_KEYS = ['tab', 'wi', 'wiMode', 'wkToggle', 'stage', 'save', 'compare', 'open', 'question', 'copy', 'copyQuestions', 'copyReport'];
+function focusKey(el) {
+  if (!el || el === document.body) return null;
+  const scope = el.closest('#detail-pane') ? '#detail-pane' : el.closest('#detail-dialog') ? '#detail-dialog' : el.closest('#cards') ? '#cards' : el.closest('#view-compare') ? '#view-compare' : el.closest('#view-tracker') ? '#view-tracker' : null;
+  if (!scope) return null;
+  for (const k of FOCUS_KEYS) {
+    if (el.dataset[k] !== undefined) {
+      const attr = `data-${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
+      const extra = k === 'question' ? `[value="${el.value}"]` : '';
+      return `${scope} [${attr}="${el.dataset[k]}"]${extra}`;
+    }
   }
+  return el.id ? `#${el.id}` : null;
+}
+function withFocus(fn, keep = true) {
+  const key = keep ? focusKey(document.activeElement) : null;
+  fn();
+  if (key) {
+    const again = $(key);
+    if (again) again.focus({ preventScroll: true });
+  }
+}
+function renderDetail(keepFocus) {
+  withFocus(() => {
+    const c = ctx();
+    const pane = $('#detail-pane-body');
+    if (view === 'discover' || view === 'dismissed') {
+      pane.innerHTML = selectedId ? detailHtml(c, byId.get(selectedId), 'pane', detailTab) : '<p class="pane-empty">Select an opportunity to see why it fits.</p>';
+    }
+    if ($('#detail-dialog').open && dialogId) $('#detail-dialog-body').innerHTML = detailHtml(c, byId.get(dialogId), 'dlg-detail', detailTab);
+  }, keepFocus);
 }
 
 function renderCounts() {
-  $('[data-count="saved"]').textContent = state.saved.filter((id) => !state.dismissed.includes(id)).length;
+  $('[data-count="tracker"]').textContent = Object.keys(state.tracker).length;
+  $('[data-count="compare"]').textContent = state.compare.length;
   $('[data-count="dismissed"]').textContent = state.dismissed.length;
-  const n = filters.types.length + filters.modes.length + (filters.minScore ? 1 : 0) + (filters.hideIneligible ? 1 : 0) + (filters.completeOnly ? 1 : 0);
+  const n = filters.types.length + filters.modes.length + (filters.minScore ? 1 : 0) + (filters.hideIneligible ? 1 : 0) + (filters.hideSchedule ? 1 : 0) + (filters.completeOnly ? 1 : 0);
   const fc = $('#filter-count');
   fc.textContent = n;
   fc.hidden = n === 0;
+  const tray = $('#compare-tray');
+  tray.hidden = !state.compare.length || view === 'compare';
+  $('#compare-tray-text').textContent = `${state.compare.length} of ${MAX_COMPARE} listings picked to compare.`;
 }
 
 /* ---------- Detail selection ---------- */
-let dialogId = null;
-function openDetail(id, trigger) {
+function openDetail(id, trigger, tab = detailTab) {
   selectedId = id;
   lastTrigger = trigger;
-  if (narrow.matches) {
+  detailTab = tab;
+  const c = ctx();
+  if (narrow.matches || !['discover', 'dismissed'].includes(view)) {
     dialogId = id;
-    $('#detail-dialog-body').innerHTML = detailHtml(byId.get(id), 'dlg-detail');
+    $('#detail-dialog-body').innerHTML = detailHtml(c, byId.get(id), 'dlg-detail', detailTab);
     const dlg = $('#detail-dialog');
-    if (!dlg.open) dlg.showModal();
+    // During the guided demo the dialog stays non modal so the demo controls remain usable.
+    if (!dlg.open) { if (tour) dlg.show(); else dlg.showModal(); }
     $('#dlg-detail-title').focus();
   } else {
     $$('#cards > li').forEach((li) => li.classList.toggle('is-selected', li.dataset.id === id));
-    $('#detail-pane-body').innerHTML = detailHtml(byId.get(id), 'pane');
+    $('#detail-pane-body').innerHTML = detailHtml(c, byId.get(id), 'pane', detailTab);
     $('#detail-pane').scrollTop = 0;
     $('#pane-title').focus({ preventScroll: true });
   }
+}
+function selectTab(tab, focus = true) {
+  detailTab = tab;
+  const inDialog = document.activeElement?.closest('#detail-dialog') || ($('#detail-dialog').open && dialogId);
+  renderDetail(false);
+  if (focus) $(`${inDialog ? '#detail-dialog' : '#detail-pane'} [data-tab="${tab}"]`)?.focus();
 }
 function closeDialog(dlg, restoreFocus = true) {
   if (!dlg.open) return;
@@ -349,16 +356,8 @@ function closeDialog(dlg, restoreFocus = true) {
   if (restoreFocus && lastTrigger && document.contains(lastTrigger)) lastTrigger.focus();
 }
 
-/* ---------- Copy summary ---------- */
-async function copySummary(id) {
-  const o = byId.get(id);
-  const r = scores.get(id);
-  const text = [
-    `${o.title} at ${o.employer} (fictional listing)`,
-    `FitCheck score: ${r.score}/100, ${r.band.label}`,
-    ...r.checks.map((c) => `- ${c.label}: ${statusText(c)}. ${c.detail}`),
-    'Prototype with made-up data. A fit score is not a guarantee of an interview or offer.',
-  ].join('\n');
+/* ---------- Copy helpers ---------- */
+async function copyText(text, okMsg) {
   let ok = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -374,7 +373,164 @@ async function copySummary(id) {
     try { ok = document.execCommand('copy'); } catch { ok = false; }
     ta.remove();
   }
-  toast(ok ? 'Fit summary copied to your clipboard.' : 'Copy is blocked in this browser.');
+  toast(ok ? okMsg : 'Copy is blocked in this browser.');
+}
+const FOOTER = 'Prototype with made-up data. A fit score is not a guarantee of an interview or offer.';
+function copySummary(id) {
+  const o = byId.get(id);
+  const r = scores.get(id);
+  copyText([
+    `${o.title} at ${o.employer} (fictional listing)`,
+    `FitCheck score: ${r.score}/100, ${r.band.label}`,
+    ...[...r.gates, ...r.checks].map((c) => `- ${c.label}: ${statusText(c)}. ${c.detail}`),
+    FOOTER,
+  ].join('\n'), 'Fit summary copied to your clipboard.');
+}
+function copyQuestions(id, root) {
+  const o = byId.get(id);
+  const qs = recruiterQuestions(state.profile, o, scores.get(id));
+  const picked = $$(`[data-question="${id}"]:checked`, root).map((i) => qs[Number(i.value)]).filter(Boolean);
+  if (!picked.length) { toast('Tick at least one question to copy.'); return; }
+  copyText([
+    `Hi ${o.recruiter.split(' ')[0]},`,
+    '',
+    `I am interested in the ${o.title} role at ${o.employer}. Before I apply, could you help with a few questions?`,
+    '',
+    ...picked.map((q, i) => `${i + 1}. ${q.question}`),
+    '',
+    'Thank you,',
+    state.profile.name,
+  ].join('\n'), `${picked.length} question${picked.length === 1 ? '' : 's'} copied as a message draft.`);
+}
+function copyReport(id) {
+  const o = byId.get(id);
+  const rep = readinessReport(state.profile, o, state.tracker[id], scores.get(id));
+  copyText([
+    `Application readiness: ${o.title} at ${o.employer} (fictional listing)`,
+    rep.headline,
+    ...rep.steps.map((s, i) => `${i + 1}. ${s.text}`),
+    FOOTER,
+  ].join('\n'), 'Readiness report copied to your clipboard.');
+}
+
+/* ---------- What if ---------- */
+function applyDraft() {
+  const before = copyOf(state.profile);
+  const changes = profileDiff(before, draft);
+  if (!changes.length) return;
+  state.profile = sanitizeProfile(draft);
+  persist();
+  recompute();
+  render({ keepFocus: false });
+  toast(`Applied ${changes.length} change${changes.length === 1 ? '' : 's'} to your preferences.`, () => {
+    state.profile = before;
+    persist();
+    recompute();
+    render();
+  });
+  (document.querySelector('#detail-dialog[open] [data-tab="whatif"]') || $('#detail-pane [data-tab="whatif"]'))?.focus();
+}
+function discardDraft() {
+  resetDraft();
+  renderDetail(false);
+  (document.querySelector('#detail-dialog[open] [data-tab="whatif"]') || $('#detail-pane [data-tab="whatif"]'))?.focus();
+  toast('Simulation discarded. Your preferences did not change.');
+}
+let wiTimer;
+function onWhatIfInput(t) {
+  if (t.dataset.wi === 'maxHours' || t.dataset.wi === 'minHourly') {
+    const n = Number(t.value);
+    const [lo, hi] = t.dataset.wi === 'maxHours' ? [1, 60] : [0, 200];
+    if (t.value === '' || !Number.isFinite(n) || n < lo || n > hi) return;
+    draft[t.dataset.wi] = n;
+  } else if (t.dataset.wi === 'willingToRelocate') draft.willingToRelocate = t.checked;
+  else if (t.dataset.wiMode) {
+    const m = t.dataset.wiMode;
+    draft.workModes = t.checked ? [...new Set([...draft.workModes, m])] : draft.workModes.filter((x) => x !== m);
+  }
+  clearTimeout(wiTimer);
+  wiTimer = setTimeout(() => { recomputeDraft(); renderDetail(true); }, t.type === 'number' ? 250 : 0);
+}
+function toggleDraftClass(slot) {
+  draft.classes = draft.classes.includes(slot) ? draft.classes.filter((s) => s !== slot) : [...draft.classes, slot];
+  draft.jobBlocks = draft.jobBlocks.filter((s) => s !== slot);
+  recomputeDraft();
+  renderDetail(true);
+}
+
+/* ---------- Tracker view ---------- */
+function renderTracker() {
+  const ids = Object.keys(state.tracker).filter((id) => byId.has(id));
+  const board = $('#tracker-board');
+  if (!ids.length) {
+    board.innerHTML = '<div class="empty"><h3>Nothing tracked yet</h3><p>Select Save on any opportunity to start tracking it. Then move it through Researching, Ready to apply, Applied and Interview.</p><a class="btn btn-secondary" href="#discover">Browse opportunities</a></div>';
+    return;
+  }
+  board.innerHTML = TRACKER_STAGES.map((s) => {
+    const items = ids.filter((id) => state.tracker[id] === s.id).map((id) => byId.get(id)).sort((a, b) => scores.get(b.id).score - scores.get(a.id).score);
+    return `<section class="column" aria-labelledby="col-${s.id}">
+      <h2 id="col-${s.id}">${s.label} <span class="count">${items.length}</span></h2>
+      ${items.length ? `<ul class="column-list">${items.map((o) => {
+        const r = scores.get(o.id);
+        const rep = readinessReport(state.profile, o, s.id, r);
+        return `<li class="tcard">
+          <div class="tcard-head">${ring(r, 'ring-sm')}<div><h3><button type="button" class="link-btn" data-open="${o.id}" data-open-tab="readiness" aria-haspopup="dialog">${esc(o.title)}</button></h3><p class="card-emp">${esc(o.employer)}</p></div></div>
+          <p>${readinessBadge(rep.level)} <span class="hint">Apply by ${formatDay(o.deadline)}</span></p>
+          <p class="tcard-next">${esc((rep.steps.find((x) => x.kind !== 'optional') || rep.steps[0])?.text || '')}</p>
+          <label class="visually-hidden" for="tstage-${o.id}">Stage for ${esc(o.title)}</label>
+          <select id="tstage-${o.id}" data-stage="${o.id}">
+            <option value="">Remove from tracker</option>
+            ${TRACKER_STAGES.map((x) => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${x.label}</option>`).join('')}
+          </select>
+        </li>`;
+      }).join('')}</ul>` : '<p class="column-empty">None yet</p>'}
+    </section>`;
+  }).join('');
+}
+
+/* ---------- Compare view ---------- */
+function renderCompare() {
+  const body = $('#compare-body');
+  const list = state.compare.map((id) => byId.get(id)).filter(Boolean);
+  if (!list.length) {
+    body.innerHTML = `<div class="empty"><h3>Nothing to compare yet</h3><p>Select Compare on up to ${MAX_COMPARE} opportunities in Discover.</p><a class="btn btn-secondary" href="#discover">Browse opportunities</a></div>`;
+    return;
+  }
+  const rows = list.map((o) => {
+    const r = scores.get(o.id);
+    return { o, r, pay: compensation(o), week: weeklySchedule(state.profile, o, r), qs: recruiterQuestions(state.profile, o, r), rep: readinessReport(state.profile, o, state.tracker[o.id], r) };
+  });
+  const best = (fn) => {
+    const vals = rows.map(fn);
+    const top = Math.max(...vals.filter((v) => v !== null));
+    return vals.map((v) => v !== null && v === top && vals.filter((x) => x === top).length < rows.length);
+  };
+  const bestScore = best((x) => x.r.score);
+  const bestPay = best((x) => (x.pay.hourly ? x.pay.hourly.max : null));
+  const cell = (s) => `<td>${s}</td>`;
+  const top = (flag) => (flag ? ' <span class="tag tag-best">Highest</span>' : '');
+  const statusCell = (c) => `<span class="chk-inline s-${c.status}"><span class="status-dot s-${c.status}" aria-hidden="true"></span> ${statusText(c)}</span>`;
+  const line = (label, fn) => `<tr><th scope="row">${label}</th>${rows.map((x, i) => cell(fn(x, i))).join('')}</tr>`;
+  body.innerHTML = `<div class="table-wrap compare-wrap"><table class="compare">
+    <caption class="visually-hidden">Comparison of ${list.length} listings</caption>
+    <thead><tr><td></td>${rows.map(({ o }) => `<th scope="col"><button type="button" class="link-btn" data-open="${o.id}" aria-haspopup="dialog">${esc(o.title)}</button><span class="card-emp">${esc(o.employer)}</span><button type="button" class="btn btn-ghost btn-sm" data-compare="${o.id}" aria-label="Remove ${esc(o.title)} from comparison">Remove</button></th>`).join('')}</tr></thead>
+    <tbody>
+      ${line('Fit score', (x, i) => `<div class="cmp-score">${ring(x.r, 'ring-sm')}<span class="band-text-${x.r.band.id}">${x.r.band.label}</span>${top(bestScore[i])}</div>`)}
+      ${line('Readiness', (x) => `${readinessBadge(x.rep.level)}`)}
+      ${[...rows[0].r.gates, ...rows[0].r.checks].map((c0) => line(esc(c0.label), (x) => statusCell([...x.r.gates, ...x.r.checks].find((c) => c.key === c0.key)))).join('')}
+      ${line('Hourly pay', (x, i) => `${esc(x.pay.text?.hourly || x.pay.note || 'Not listed')}${top(bestPay[i])}`)}
+      ${line('Weekly pay', (x) => esc(x.pay.text?.weekly || 'Not available'))}
+      ${line('Yearly pay', (x) => esc(x.pay.text?.yearly || 'Not available'))}
+      ${line('Weekly hours', (x) => esc(describeHours(x.o.hours)))}
+      ${line('Where', (x) => esc(placeText(x.o)))}
+      ${line('Travel each week', (x) => (x.week.tripHours ? `About ${x.week.tripHours} hours` : x.o.workMode === 'remote' ? 'None' : !x.o.workMode ? 'Work mode not listed' : x.o.city !== state.profile.city ? `Outside ${esc(state.profile.city)}` : x.week.onsiteUnknown ? 'In person days not listed' : 'Not estimated'))}
+      ${line('Schedule clashes', (x) => { const n = x.week.cells.filter((c) => c.conflict).length; return n ? `<span class="chk-inline s-conflict">${n} time block${n === 1 ? '' : 's'}</span>` : x.week.unknown ? 'Shift times not listed' : 'None'; })}
+      ${line('Details listed', (x) => `${x.r.confirmedShare}%`)}
+      ${line('Questions to ask', (x) => String(x.qs.length))}
+      ${line('Apply by', (x) => formatDay(x.o.deadline))}
+    </tbody>
+  </table></div>
+  <p class="hint">Pay is normalized only where the posting gives a figure. Weekly and yearly figures assume the hours shown in each listing. FitCheck never fills a gap with a guess.</p>`;
 }
 
 /* ---------- Filters UI ---------- */
@@ -390,6 +546,7 @@ function syncFilterInputs() {
   $$('input[name="fmode"]').forEach((i) => { i.checked = filters.modes.includes(i.value); });
   $('#f-min').value = String(filters.minScore);
   $('#f-hide-ineligible').checked = filters.hideIneligible;
+  $('#f-hide-schedule').checked = filters.hideSchedule;
   $('#f-complete').checked = filters.completeOnly;
 }
 function readFilterInputs() {
@@ -399,11 +556,12 @@ function readFilterInputs() {
     modes: $$('input[name="fmode"]:checked').map((i) => i.value),
     minScore: Number($('#f-min').value),
     hideIneligible: $('#f-hide-ineligible').checked,
+    hideSchedule: $('#f-hide-schedule').checked,
     completeOnly: $('#f-complete').checked,
   };
 }
 function clearFilters() {
-  filters = structuredClone(DEFAULT_FILTERS);
+  filters = copyOf(DEFAULT_FILTERS);
   syncFilterInputs();
   render();
   toast('Filters cleared.');
@@ -413,17 +571,25 @@ function clearFilters() {
 function opt(value, label, selected) {
   return `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 }
+function schedRows(name, what) {
+  return BLOCKS.map((b) => `<tr><th scope="row">${b[0].toUpperCase() + b.slice(1)}<span class="sched-hours">${BLOCK_HOURS[b]}</span></th>${DAYS.map((d) => `<td><label class="sched-cell"><input type="checkbox" name="${name}" value="${d}-${b}" aria-label="${what} on ${DAY_NAMES[d]} ${b}"><span aria-hidden="true"></span></label></td>`).join('')}</tr>`).join('');
+}
 function buildProfileForm() {
   $('#p-degree').innerHTML = DEGREE_LEVELS.map((d) => opt(d, degreeName(d))).join('');
   $('#p-major').innerHTML = MAJORS.map((m) => opt(m, m)).join('');
   $('#p-grad-month').innerHTML = MONTH_NAMES.map((m, i) => opt(String(i + 1).padStart(2, '0'), m)).join('');
   $('#p-grad-year').innerHTML = [2026, 2027, 2028, 2029, 2030].map((y) => opt(y, y)).join('');
   $('#p-city').innerHTML = CITIES.map((c) => opt(c, c)).join('');
+  $('#p-auth').innerHTML = AUTHORIZATION.map((a) => opt(a.id, a.label)).join('');
   $('#p-types').innerHTML = OPPORTUNITY_TYPES.map((t) => `<label class="check"><input type="checkbox" name="ptype" value="${t.id}"> ${t.label}</label>`).join('');
   $('#p-fields').innerHTML = CAREER_FIELDS.map((f) => `<label class="check"><input type="checkbox" name="pfield" value="${esc(f)}"> ${esc(f)}</label>`).join('');
   $('#p-modes').innerHTML = WORK_MODES.map((m) => `<label class="check"><input type="checkbox" name="pmode" value="${m.id}"> ${m.label}</label>`).join('');
-  $('#sched-head').innerHTML = `<td></td>${DAYS.map((d) => `<th scope="col"><abbr title="${DAY_NAMES[d]}">${d}</abbr></th>`).join('')}`;
-  $('#sched-body').innerHTML = BLOCKS.map((b) => `<tr><th scope="row">${b[0].toUpperCase() + b.slice(1)}<span class="sched-hours">${BLOCK_HOURS[b]}</span></th>${DAYS.map((d) => `<td><label class="sched-cell"><input type="checkbox" name="pclass" value="${d}-${b}" aria-label="Class on ${DAY_NAMES[d]} ${b}"><span aria-hidden="true"></span></label></td>`).join('')}</tr>`).join('');
+  const head = `<td></td>${DAYS.map((d) => `<th scope="col"><abbr title="${DAY_NAMES[d]}">${d}</abbr></th>`).join('')}`;
+  $('#sched-head').innerHTML = head;
+  $('#job-head').innerHTML = head;
+  $('#sched-body').innerHTML = schedRows('pclass', 'Class');
+  $('#job-body').innerHTML = schedRows('pjob', 'Current job');
+  $('#scenario-grid').innerHTML = SCENARIOS.map((s) => `<button type="button" class="scenario" data-scenario="${s.id}" aria-pressed="false"><span class="scenario-label">${esc(s.label)}</span><span class="scenario-name">${esc(s.profile.name)}</span><span class="scenario-sum">${esc(s.summary)}</span></button>`).join('');
 }
 function syncProfileForm() {
   const p = state.profile;
@@ -435,6 +601,7 @@ function syncProfileForm() {
   if (![...$('#p-grad-year').options].some((o) => o.value === y)) $('#p-grad-year').insertAdjacentHTML('beforeend', opt(y, y));
   $('#p-grad-year').value = y;
   $('#p-city').value = p.city;
+  $('#p-auth').value = p.authorization;
   $('#p-relocate').checked = p.willingToRelocate;
   $('#p-pay').value = p.minHourly;
   $('#p-hours').value = p.maxHours;
@@ -442,8 +609,16 @@ function syncProfileForm() {
   $$('input[name="pfield"]').forEach((i) => { i.checked = p.fields.includes(i.value); });
   $$('input[name="pmode"]').forEach((i) => { i.checked = p.workModes.includes(i.value); });
   $$('input[name="pclass"]').forEach((i) => { i.checked = p.classes.includes(i.value); });
+  $$('input[name="pjob"]').forEach((i) => { i.checked = p.jobBlocks.includes(i.value); });
   setInvalid($('#p-pay'), false);
   setInvalid($('#p-hours'), false);
+  syncScenarioButtons();
+}
+function syncScenarioButtons() {
+  $$('[data-scenario]').forEach((b) => {
+    const s = SCENARIOS.find((x) => x.id === b.dataset.scenario);
+    b.setAttribute('aria-pressed', String(!profileDiff(state.profile, s.profile).length));
+  });
 }
 function setInvalid(input, bad, msg) {
   input.setAttribute('aria-invalid', String(bad));
@@ -452,7 +627,7 @@ function setInvalid(input, bad, msg) {
   hint.textContent = bad ? msg : hint.dataset.base;
   hint.classList.toggle('hint-error', bad);
 }
-function readProfileForm() {
+function readProfileForm(changed) {
   const p = state.profile;
   const pay = $('#p-pay');
   const hours = $('#p-hours');
@@ -462,6 +637,9 @@ function readProfileForm() {
   const hoursOk = hours.value !== '' && Number.isFinite(hoursN) && hoursN >= 1 && hoursN <= 60;
   setInvalid(pay, !payOk, 'Enter a number from 0 to 200. The last valid value is still in use.');
   setInvalid(hours, !hoursOk, 'Enter a number from 1 to 60. The last valid value is still in use.');
+  // A time block is either a class or a current job. The box just ticked wins.
+  if (changed?.name === 'pclass' && changed.checked) { const j = $(`input[name="pjob"][value="${changed.value}"]`); if (j) j.checked = false; }
+  if (changed?.name === 'pjob' && changed.checked) { const c = $(`input[name="pclass"][value="${changed.value}"]`); if (c) c.checked = false; }
   state.profile = sanitizeProfile({
     name: $('#p-name').value,
     degreeLevel: $('#p-degree').value,
@@ -475,7 +653,30 @@ function readProfileForm() {
     minHourly: payOk ? payN : p.minHourly,
     maxHours: hoursOk ? hoursN : p.maxHours,
     classes: $$('input[name="pclass"]:checked').map((i) => i.value),
+    jobBlocks: $$('input[name="pjob"]:checked').map((i) => i.value),
+    authorization: $('#p-auth').value,
   });
+}
+function loadScenario(id, { quiet = false } = {}) {
+  const s = SCENARIOS.find((x) => x.id === id);
+  if (!s) return;
+  const before = { profile: copyOf(state.profile), scenario: state.scenario };
+  state.profile = sanitizeProfile(copyOf(s.profile));
+  state.scenario = id;
+  persist();
+  recompute();
+  if (view === 'profile') syncProfileForm();
+  render();
+  if (!quiet) {
+    toast(`Loaded ${s.profile.name}, the sample ${s.label.toLowerCase()} student.`, () => {
+      state.profile = before.profile;
+      state.scenario = before.scenario;
+      persist();
+      recompute();
+      if (view === 'profile') syncProfileForm();
+      render();
+    });
+  }
 }
 let previewMsgTimer;
 function renderPreview(announce) {
@@ -488,53 +689,197 @@ function renderPreview(announce) {
   const strong = sorted.filter((o) => scores.get(o.id).score >= 80).length;
   const good = sorted.filter((o) => scores.get(o.id).score >= 60).length;
   const elig = sorted.filter((o) => scores.get(o.id).eligibilityConflicts.length).length;
-  const text = `${strong} strong and ${good} good or better fits out of ${sorted.length}. ${elig} with eligibility conflicts.`;
+  const sched = sorted.filter((o) => scores.get(o.id).availabilityConflicts.length).length;
+  const text = `${strong} strong and ${good} good or better fits out of ${sorted.length}. ${elig} with eligibility conflicts, ${sched} with schedule conflicts.`;
   clearTimeout(previewMsgTimer);
   if (announce) previewMsgTimer = setTimeout(() => { $('#preview-stats').textContent = `Scores updated. ${text}`; }, 400);
   else $('#preview-stats').textContent = text;
 }
 
 /* ---------- Routing and render ---------- */
+const VIEWS = ['discover', 'tracker', 'compare', 'dismissed', 'profile'];
+const VIEW_TITLES = { discover: 'Discover', tracker: 'Tracker', compare: 'Compare', dismissed: 'Dismissed', profile: 'My preferences' };
+const HEADINGS = { discover: '#list-heading', dismissed: '#list-heading', tracker: '#tracker-heading', compare: '#compare-heading', profile: '#profile-heading' };
 function setView(v) {
-  view = ['discover', 'saved', 'dismissed', 'profile'].includes(v) ? v : 'discover';
-  $('#view-list').hidden = view === 'profile';
+  view = VIEWS.includes(v) ? v : 'discover';
+  $('#view-list').hidden = !['discover', 'dismissed'].includes(view);
+  $('#view-tracker').hidden = view !== 'tracker';
+  $('#view-compare').hidden = view !== 'compare';
   $('#view-profile').hidden = view !== 'profile';
   $$('[data-view-link]').forEach((a) => {
     if (a.dataset.viewLink === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  document.title = `${{ discover: 'Discover', saved: 'Saved', dismissed: 'Dismissed', profile: 'My preferences' }[view]} | Handshake FitCheck prototype`;
+  document.title = `${VIEW_TITLES[view]} | Handshake FitCheck prototype`;
 }
-function render(opts) {
+function render(opts = {}) {
   renderCounts();
-  if (view === 'profile') renderPreview(false);
+  if (view === 'profile') { renderPreview(false); syncScenarioButtons(); }
+  else if (view === 'tracker') withFocus(renderTracker, opts.keepFocus);
+  else if (view === 'compare') withFocus(renderCompare, opts.keepFocus);
   else renderList(opts);
+  if (view !== 'discover' && view !== 'dismissed') renderDetail(opts.keepFocus);
 }
 function onRoute(initial = false) {
-  const v = location.hash.replace('#', '') || 'discover';
+  let v = location.hash.replace('#', '') || 'discover';
+  if (v === 'saved') v = 'tracker'; // links from version 1
   const prev = view;
   setView(v);
   if (view === 'profile') syncProfileForm();
-  selectedId = view === prev ? selectedId : null;
+  if (view !== prev) selectedId = null;
   render();
   if (!initial) {
     window.scrollTo(0, 0);
-    $(view === 'profile' ? '#profile-heading' : '#list-heading').focus({ preventScroll: true });
+    $(HEADINGS[view]).focus({ preventScroll: true });
   }
 }
+function go(v) {
+  if (location.hash === `#${v}`) onRoute();
+  else location.hash = v;
+}
+
+/* ---------- Guided demo ---------- */
+const TOUR_STEPS = [
+  {
+    title: 'Meet a fictional student',
+    text: 'Jordan is a sample Computer Science junior. FitCheck scores all 20 made-up listings against Jordan\'s degree, graduation date, schedule, pay and goals, and shows every reason.',
+    run: () => { loadScenario('undergrad', { quiet: true }); detailTab = 'overview'; closeDialog($('#detail-dialog'), false); go('discover'); },
+  },
+  {
+    title: 'A strong fit, explained',
+    text: 'Every point is visible. Seven checks, each with its weight and the posting\'s own words. Nothing is hidden behind a single number.',
+    run: () => { go('discover'); openDetail('lra-data-intern', null, 'overview'); },
+  },
+  {
+    title: 'Firm limits come first',
+    text: 'This backend internship fits Jordan on every preference, but two of its three afternoon shifts land on Jordan\'s classes. Class times, weekly hours, a current job and travel time are firm limits, so a clash like this can never be a Strong fit, and the grid shows exactly where it happens.',
+    run: () => { go('discover'); openDetail('chs-backend-intern', null, 'schedule'); },
+  },
+  {
+    title: 'Try a change without risk',
+    text: 'The What if simulation moves a class and recalculates instantly. Nothing is saved until the student selects Apply.',
+    run: () => {
+      go('discover');
+      const o = byId.get('chs-backend-intern');
+      const week = weeklySchedule(state.profile, o, scores.get(o.id));
+      draft.classes = draft.classes.filter((s) => !week.cells.some((c) => c.slot === s && c.cls && c.shift));
+      recomputeDraft();
+      openDetail('chs-backend-intern', null, 'whatif');
+    },
+  },
+  {
+    title: 'Eligibility, separated from preference',
+    text: 'Hard constraints, flexible preferences, what the posting confirms and what it leaves unknown are kept apart. Unknown is never treated as yes.',
+    run: () => { resetDraft(); go('discover'); openDetail('qsc-fin-analyst', null, 'eligibility'); },
+  },
+  {
+    title: 'Questions from real gaps',
+    text: 'FitCheck drafts recruiter questions only for details this posting leaves out. The student copies them into their own message. Nothing is sent.',
+    run: () => { go('discover'); openDetail('hlh-ux-intern', null, 'questions'); },
+  },
+  {
+    title: 'Compare up to four',
+    text: 'Scores, firm limits, normalized pay, travel and open questions side by side. Pay is converted only where the listing gives a figure.',
+    run: () => { detailTab = 'overview'; closeDialog($('#detail-dialog'), false); state.compare = ['lra-data-intern', 'bps-swe-intern', 'kae-test-intern', 'qsc-fin-analyst']; go('compare'); },
+  },
+  {
+    title: 'From saved to interview',
+    text: 'The tracker turns each listing into a readiness report with the next step and the deadline, so the student knows what to do today.',
+    run: () => { detailTab = 'overview'; state.tracker = { 'lra-data-intern': 'ready', 'kae-test-intern': 'researching', 'gpu-nlp-ra': 'saved' }; go('tracker'); },
+  },
+  {
+    title: 'Same listings, a different student',
+    text: 'Lin will need visa sponsorship. Postings that say they cannot sponsor move down with a clear eligibility conflict, and listings that say nothing get a question instead of a guess. Try the other sample students in My preferences.',
+    run: () => { detailTab = 'overview'; loadScenario('international', { quiet: true }); go('discover'); },
+  },
+];
+function startTour() {
+  tour = { step: 0, snapshot: copyOf({ profile: state.profile, tracker: state.tracker, dismissed: state.dismissed, compare: state.compare, scenario: state.scenario }), filters: copyOf(filters), hash: location.hash };
+  filters = copyOf(DEFAULT_FILTERS);
+  syncFilterInputs();
+  document.body.classList.add('touring');
+  $('#tour').hidden = false;
+  showTourStep();
+}
+function showTourStep() {
+  const s = TOUR_STEPS[tour.step];
+  s.run();
+  $('#tour-step').textContent = `Step ${tour.step + 1} of ${TOUR_STEPS.length}`;
+  $('#tour-title').textContent = s.title;
+  $('#tour-text').textContent = s.text;
+  $('#tour-back').disabled = tour.step === 0;
+  $('#tour-next').textContent = tour.step === TOUR_STEPS.length - 1 ? 'Finish' : 'Next';
+  setTimeout(() => $('#tour-title').focus({ preventScroll: true }), 0);
+}
+function endTour() {
+  if (!tour) return;
+  const { snapshot, hash } = tour;
+  filters = tour.filters;
+  tour = null;
+  Object.assign(state, snapshot);
+  recompute();
+  closeDialog($('#detail-dialog'), false);
+  $('#tour').hidden = true;
+  document.body.classList.remove('touring');
+  syncFilterInputs();
+  if (location.hash !== (hash || '#discover')) location.hash = hash || 'discover';
+  else onRoute();
+  $('#start-tour').focus();
+  toast('Demo finished. Your own preferences and tracker are back.');
+}
+$('#start-tour').addEventListener('click', () => (tour ? showTourStep() : startTour()));
+$('#tour-next').addEventListener('click', () => {
+  if (tour.step === TOUR_STEPS.length - 1) endTour();
+  else { tour.step += 1; showTourStep(); }
+});
+$('#tour-back').addEventListener('click', () => { if (tour.step > 0) { tour.step -= 1; showTourStep(); } });
+$('#tour-exit').addEventListener('click', endTour);
+$('#tour').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); endTour(); } });
 
 /* ---------- Events ---------- */
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t) return;
-  if (t.dataset.open) openDetail(t.dataset.open, t);
+  if (t.dataset.open) openDetail(t.dataset.open, t, t.dataset.openTab || (view === 'tracker' ? 'readiness' : detailTab));
+  else if (t.dataset.tab) selectTab(t.dataset.tab);
   else if (t.dataset.save) toggleSave(t.dataset.save);
+  else if (t.dataset.compare) toggleCompare(t.dataset.compare);
   else if (t.dataset.dismiss) dismiss(t.dataset.dismiss);
   else if (t.dataset.restore) restore(t.dataset.restore);
   else if (t.dataset.copy) copySummary(t.dataset.copy);
+  else if (t.dataset.copyQuestions) copyQuestions(t.dataset.copyQuestions, t.closest('.detail'));
+  else if (t.dataset.copyReport) copyReport(t.dataset.copyReport);
+  else if (t.dataset.wkToggle) toggleDraftClass(t.dataset.wkToggle);
+  else if ('wiApply' in t.dataset) applyDraft();
+  else if ('wiReset' in t.dataset) discardDraft();
+  else if (t.dataset.scenario) loadScenario(t.dataset.scenario);
+  else if (t.id === 'compare-clear') { const before = [...state.compare]; state.compare = []; persist(); render(); toast('Comparison cleared.', () => { state.compare = before; persist(); render(); }); }
   else if ('clearFilters' in t.dataset || t.id === 'clear-filters') clearFilters();
   else if ('openHow' in t.dataset) { lastTrigger = t; $('#how-dialog').showModal(); }
   else if ('closeDialog' in t.dataset) closeDialog(t.closest('dialog'));
+});
+// Tabs follow the ARIA tabs pattern: arrows, Home and End move between tabs.
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!t.dataset?.tab) return;
+  const ids = TABS.map((x) => x.id);
+  let i = ids.indexOf(t.dataset.tab);
+  if (e.key === 'ArrowRight') i = (i + 1) % ids.length;
+  else if (e.key === 'ArrowLeft') i = (i - 1 + ids.length) % ids.length;
+  else if (e.key === 'Home') i = 0;
+  else if (e.key === 'End') i = ids.length - 1;
+  else return;
+  e.preventDefault();
+  selectTab(ids[i]);
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.stage !== undefined) setStage(t.dataset.stage, t.value || null);
+  else if (t.dataset.wiMode || t.dataset.wi === 'willingToRelocate') onWhatIfInput(t);
+});
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.wi === 'maxHours' || t.dataset.wi === 'minHourly') onWhatIfInput(t);
 });
 $$('dialog').forEach((d) => {
   d.addEventListener('cancel', (e) => { e.preventDefault(); closeDialog(d); });
@@ -553,17 +898,20 @@ $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; pers
 $('#filters-details').addEventListener('toggle', (e) => $('#filters').classList.toggle('open', e.target.open));
 
 const profileForm = $('#profile-form');
-const onProfileChange = () => {
-  readProfileForm();
+const onProfileChange = (e) => {
+  if (e.target.closest('#scenario-grid')) return;
+  readProfileForm(e.target);
   persist();
   recompute();
   renderCounts();
   renderPreview(true);
+  syncScenarioButtons();
 };
 profileForm.addEventListener('input', onProfileChange);
 profileForm.addEventListener('change', onProfileChange);
 $('#reset-profile').addEventListener('click', () => {
   state.profile = defaultState().profile;
+  state.scenario = 'undergrad';
   persist();
   recompute();
   syncProfileForm();
@@ -572,30 +920,34 @@ $('#reset-profile').addEventListener('click', () => {
   toast(`Preferences reset to the sample student, ${SAMPLE_PROFILE.name}.`);
 });
 
-const VIEWS = ['discover', 'saved', 'dismissed', 'profile'];
 window.addEventListener('hashchange', () => {
   // Only view names route. Anything else (such as the skip link's #main) keeps the current view.
-  if (VIEWS.includes(location.hash.slice(1)) || !location.hash) onRoute();
+  const h = location.hash.slice(1);
+  if (VIEWS.includes(h) || h === 'saved' || !h) onRoute();
 });
 $('.skip-link').addEventListener('click', (e) => {
   e.preventDefault();
   $('#main').focus();
 });
 window.addEventListener('storage', (e) => {
-  if (e.key !== 'fitcheck:v1') return;
-  Object.assign(state, loadState());
+  if (e.key !== STORAGE_KEY || tour) return;
+  state = Object.assign(state, loadState());
   recompute();
   if (view === 'profile') syncProfileForm();
   render();
 });
 narrow.addEventListener('change', () => {
-  if (!narrow.matches) closeDialog($('#detail-dialog'), false);
+  if (!narrow.matches && ['discover', 'dismissed'].includes(view)) closeDialog($('#detail-dialog'), false);
   render();
 });
 
 // Weights table in the "How scoring works" dialog.
-$('#weights-body').innerHTML = Object.entries(WEIGHTS).map(([k, w]) => `<tr><td>${CHECK_LABELS[k]}${['degree', 'graduation'].includes(k) ? ' <span class="tag">eligibility</span>' : ''}</td><td>${w}</td></tr>`).join('');
+$('#weights-body').innerHTML = [
+  `<tr><td>${CHECK_LABELS.authorization}</td><td><span class="tag tag-hard">Hard limit</span></td><td>Gate</td></tr>`,
+  ...Object.entries(WEIGHTS).map(([k, w]) => `<tr><td>${CHECK_LABELS[k]}</td><td>${ELIGIBILITY_KEYS.includes(k) || ['hours', 'schedule'].includes(k) ? '<span class="tag tag-hard">Hard limit</span>' : '<span class="tag tag-pref">Preference</span>'}</td><td>${w}</td></tr>`),
+].join('');
 
+recompute();
 buildFilters();
 buildProfileForm();
 syncFilterInputs();

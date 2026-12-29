@@ -4,72 +4,101 @@
 
 - **Live prototype:** https://dacameragirl.github.io/Handshake-FitCheck/
 - **Creator:** Angela Hudson Nelson, Founder & Creator, DaCameraGirl Studios
+- **Guided demo:** select **Guided demo** in the top bar for a nine step walk from discovery to an informed application decision.
 
-![FitCheck dashboard showing scored opportunities and a detail panel](docs/screenshot-desktop.png)
+![FitCheck dashboard with scored opportunities, fit summary and the schedule tab](docs/screenshot-desktop.png)
 
 ## 1. The student problem
 
-Students lose hours reading long job descriptions only to find out at the end that the role needs a different degree, closes to their graduation year, clashes with their classes, pays less than they can accept, or wants more hours than they can give. Worse, many listings leave key details out, and it is easy to assume "not mentioned" means "not a problem". The cost is wasted applications, missed deadlines on roles that actually fit, and a lot of discouragement.
+Students lose hours reading long job descriptions only to find out at the end that the role needs a different degree, closes to their graduation year, clashes with their classes or current job, cannot sponsor the visa they need, pays less than they can accept, or wants more hours than they can give. Many listings leave key details out, and it is easy to assume "not mentioned" means "not a problem". The cost is wasted applications, missed deadlines on roles that actually fit, and a lot of discouragement. Students who work, study part time, study at the graduate or doctoral level, or need sponsorship carry the most of that cost, because a generic recommendation feed knows the least about their limits.
 
 ## 2. The proposed solution
 
-FitCheck adds one focused step to job discovery: before a student applies, every opportunity shows a transparent **fit score** against the student's own preferences, with a plain explanation for each part of the score.
+FitCheck adds one focused decision step to job discovery. Before a student applies, every opportunity shows a transparent **fit score** against the student's own preferences and firm limits, explains every point, and turns what is unclear into a short list of questions and next steps.
 
-- **Seven checks per listing:** degree and major, graduation date, work mode and location, pay, weekly hours, class schedule, and career goals.
-- **Eligibility conflicts are loud.** A degree, major or graduation conflict is marked "Eligibility conflict" and caps the score at 35, however good the rest looks.
-- **Firm availability is respected.** Weekly hours and class times are firm limits, while location, pay and career goals are flexible preferences. A listing that can go past the student's hour limit or overlaps a class gets a prominent "Schedule conflict" warning and is capped at 79, so it is never labelled Strong fit.
-- **Missing information is never treated as a match.** If the employer did not list pay, hours, schedule or requirements, the check reads "Not listed", earns half points, and the listing shows how much of the information the employer actually confirmed.
-- **No promises.** Every detail view states that a fit score is a guide, not a guarantee of an interview, offer or employment.
-- **Editable preferences** with a live preview, so students see scores and rankings change as they adjust degree, graduation month, work modes, home city, relocation, minimum pay, hour limit, class schedule, fields and opportunity types.
-- **Discovery tools:** search, filters (type, work mode, minimum fit, hide eligibility conflicts, complete listings only), four sort orders, saved and dismissed lists with undo and restore, and a "Copy fit summary" action.
+### How FitCheck goes beyond a conventional job recommendation
+
+A recommendation feed ranks listings by a hidden relevance score and leaves the student to read each posting for deal breakers. FitCheck does the opposite.
+
+| Conventional recommendation | FitCheck |
+| --- | --- |
+| One opaque relevance number | Seven weighted checks plus a work authorization gate, with the points for each one shown |
+| Treats a missing detail as fine | Marks it "Not listed", gives half points, counts how much the employer confirmed, and drafts the question to ask |
+| Mixes must haves with nice to haves | Separates hard constraints (eligibility, authorization, hours, class and job times, travel) from flexible preferences (location, pay, goals) |
+| Shows a good match even when the schedule cannot work | Caps any firm availability conflict at 79, so it is never labelled Strong fit, and shows the clash on a weekly grid |
+| No way to test a change | A What if simulation recalculates instantly and saves nothing until the student selects Apply |
+| Stops at "Apply" | A readiness report gives the next step and the deadline, and a tracker moves each listing from Saved to Interview |
+
+### Features
+
+- **Fit scores with reasons:** degree and major, graduation date, work mode and location, pay, weekly hours, class schedule and career goals, plus a work authorization gate that compares only the student's own answer with the posting's own words.
+- **Interactive weekly schedule:** a five day grid of classes, current job shifts, the role's shifts and in person days, with overlaps and travel conflicts marked. Travel time comes from a fictional per listing estimate and counts as a conflict when an in person shift sits next to a class or job with more than 15 minutes of travel.
+- **Explainable eligibility analysis:** four groups for every listing: hard constraints, flexible preferences, exactly what the posting confirms, and what is unknown and not assumed.
+- **Side by side comparison:** up to four listings with every check, readiness, normalized pay, hours, location, weekly travel, schedule clashes, completeness, open questions and deadline. The highest score and pay are marked.
+- **What if simulation:** change weekly hours, minimum pay, work modes, relocation or class times, including by selecting cells on the schedule grid. Before and after scores and the listings that would change band appear at once. Apply saves, Discard leaves everything as it was.
+- **Recruiter question assistant:** questions only for details the posting leaves out or leaves unclear, each with the reason, marked required or optional. The student picks which to copy as a message draft. Nothing is sent.
+- **Application readiness report:** Ready, Ready with trade offs, Questions first, Resolve conflict, or Not recommended, with ordered next steps, the deadline counted from the fixed demo date, and a copy action.
+- **Application tracker:** Saved, Researching, Ready to apply, Applied and Interview, with the readiness level and next step on each card. Stages are the student's own notes. FitCheck never applies.
+- **Pay normalization:** hourly, weekly and yearly figures where the posting gives a figure, with each assumption stated. Missing pay or hours is never filled with a guess.
+- **Completeness indicators:** how much of what FitCheck checks the employer listed, on every listing and in the comparison.
+- **Six fictional sample students:** an undergraduate, a part time master's student, a doctoral candidate, an international student who needs sponsorship, a part time associate's student and a working student, each loading in one click to show the same rules at work for very different lives.
+- **Discovery tools:** search, filters (type, work mode, minimum fit, hide eligibility conflicts, hide schedule conflicts, complete listings only), four sort orders, dismiss with undo and restore, and a copyable fit summary.
+- **No promises:** every detail view says a fit score is a guide, never a guarantee of an interview, offer or employment.
 
 ### How the score works
 
-| Check | Points |
-| --- | --- |
-| Degree and major (eligibility) | 20 |
-| Graduation date (eligibility) | 16 |
-| Work mode and location | 14 |
-| Pay | 16 |
-| Weekly hours | 10 |
-| Class schedule | 14 |
-| Career goals | 10 |
+| Check | Kind | Points |
+| --- | --- | --- |
+| Work authorization | Hard limit | Gate, no points |
+| Degree and major | Hard limit | 20 |
+| Graduation date | Hard limit | 16 |
+| Work mode and location | Preference | 14 |
+| Pay | Preference | 16 |
+| Weekly hours | Hard limit | 10 |
+| Class schedule (classes, current job and travel) | Hard limit | 14 |
+| Career goals | Preference | 10 |
 
-Fits earns full points, partly fits and not listed earn half, and a conflict earns none. Every weight is even, so the points shown for each check always add up exactly to the score out of 100: 80+ Strong fit, 60 to 79 Good fit, 40 to 59 Partial fit, under 40 Low fit. Yearly salaries convert to hourly at 2,080 hours a year. A full time role that starts after the student graduates is not compared with their current class schedule. A degree, major or graduation conflict caps the score at 35. A firm availability conflict (hours above the limit, a range that can go past it, or any class overlap) caps it at 79, the top of Good fit. The logic is deterministic: the same preferences always produce the same scores. See [`src/scoring.js`](src/scoring.js).
+Fits earns full points, partly fits and not listed earn half, and a conflict earns none. Every weight is even, so the points shown always add up exactly to the score out of 100: 80+ Strong fit, 60 to 79 Good fit, 40 to 59 Partial fit, under 40 Low fit. A degree, major, graduation or work authorization conflict caps the score at 35. A firm availability conflict (hours above the limit, a range that can go past it, an overlap with a class or current job, or a travel conflict) caps it at 79, the top of Good fit. Yearly salaries convert to hourly at 2,080 hours a year. A full time role that starts after graduation is not compared with current classes. The logic is deterministic: the same preferences always produce the same scores. See [`src/scoring.js`](src/scoring.js) and [`src/insights.js`](src/insights.js).
+
+### Visual design
+
+The interface uses a palette inspired by Handshake AI: lime and aqua as fills under dark text, near black ink for type and primary buttons, white cards on light grey panels, and rounded pill controls. FitCheck keeps its own name, mark and layout and does not copy the Handshake interface. Text colours for score bands and warnings are darker shades chosen to meet WCAG AA contrast, and every state is shown in words as well as colour.
 
 ## 3. Implementation and testing
 
-**Stack:** plain HTML, CSS and JavaScript modules with no framework, no build step and no runtime dependencies, served as static files from GitHub Pages. State lives in `localStorage` under one key (`fitcheck:v1`) and is validated on load, so bad or old values cannot break the page.
+**Stack:** plain HTML, CSS and JavaScript modules with no framework, no build step and no runtime dependencies, served as static files from GitHub Pages. State lives in `localStorage` under one key (`fitcheck:v1`), is validated on load, and version 1 saved lists migrate into the tracker.
 
 ```
-index.html          Page structure, prototype notice, dialogs
-styles.css          Responsive layout (desktop, tablet, mobile)
-src/data.js         Fictional listings and the sample student
-src/scoring.js      Pure scoring, filtering and sorting functions
-src/store.js        localStorage load, save and repair
-src/app.js          Rendering, routing and interactions
+index.html          Page structure, prototype notice, dialogs, guided demo
+styles.css          Palette and responsive layout (desktop, tablet, mobile)
+src/data.js         Fictional listings, six sample students, tracker stages
+src/scoring.js      Pure scoring, caps, filtering and sorting
+src/insights.js     Schedule grid, eligibility analysis, pay, questions, readiness, what if
+src/store.js        localStorage load, save, repair and migration
+src/detail.js       Detail panel tabs, built from the pure functions
+src/app.js          Rendering, routing, compare, tracker, simulation and demo
 tests/              Unit tests and Playwright browser tests
 scripts/            Local static server and static checks
 ```
 
-**Run it locally:** `npm install`, then `npm start` and open http://localhost:4173/. No install is needed just to view it: any static file server works.
+**Run it locally:** `npm install`, then `npm start` and open http://localhost:4173/. Any static file server works for viewing.
 
 **Verification:**
 
-- `npm test` runs 28 unit tests covering every check, the eligibility cap, the firm availability cap, unknown information, recalculation after profile changes, search, filters, all four sorts, storage round trips and repair of corrupted storage.
+- `npm test` runs the unit tests for every check, both caps, the authorization gate, current job and travel conflicts, the schedule grid, eligibility grouping, pay normalization, question generation, readiness levels, comparison, the What if simulation, all six sample students, storage repair and version 1 migration. One test confirms that no listing is ever a Strong fit while a firm limit is in conflict, for every student.
 - `npm run lint` confirms every referenced file and every ARIA or label target exists, and that the notice and attribution are present.
-- `npm run test:e2e` drives the real interface in Chromium at desktop (1440 px), tablet (820 px) and mobile (Pixel 7) sizes. It walks the complete student workflow (review, save, dismiss, undo, edit preferences, reload, restore), checks eligibility and missing information handling, search, filters and sorting, keyboard only use, accessible names, axe WCAG 2.1 AA scans, every link, horizontal overflow and zero console errors or failed requests.
+- `npm run test:e2e` drives the real interface in Chromium at desktop (1440 px), tablet (820 px) and mobile (Pixel 7) sizes: the complete student journey, each detail tab, the simulation with and without Apply, comparison limits, the tracker, sample students, the guided demo and its state restore, keyboard only use including tab arrow keys, accessible names, axe WCAG 2.1 AA scans of every screen and tab, persistence after reload, horizontal overflow, load time, rescoring speed and zero console errors or failed requests.
 - GitHub Actions runs all of this on every push and pull request, publishes `main` to GitHub Pages, then runs the browser suite again against the live URL.
 
-Accessibility work includes a skip link, landmark regions, labelled controls, `aria-pressed` save buttons, polite live regions for result counts and score updates, native modal dialogs with Escape and focus return, visible focus rings and colour pairs that meet AA contrast.
+Accessibility work includes a skip link, landmark regions, labelled controls, the ARIA tabs pattern with arrow, Home and End keys, `aria-pressed` toggles, polite live regions for result counts and score updates, native dialogs with Escape and focus return, a non modal guided demo that Escape closes, visible focus rings and AA colour contrast.
 
 ## 4. How AI was used
 
-I used Claude (Anthropic) as an engineering partner. I wrote the product brief, the requirements and the acceptance criteria, and I reviewed the result. Claude drafted the fictional dataset, the scoring rules, the interface code, the tests and these docs from that brief, ran the test suites and reported results. Every scoring rule is written as readable code with explanations shown to the student, so the logic can be checked by a person rather than trusted as a black box. No AI model runs inside the prototype: scores come from fixed rules, not from a model.
+I used Claude (Anthropic) as an engineering partner. I wrote the product brief, the requirements and the acceptance criteria, and I reviewed the result. Claude drafted the fictional dataset, the scoring rules, the interface code, the tests and these docs from that brief, ran the test suites and reported results. Every rule is readable code with explanations shown to the student, so a person can check the logic rather than trust a black box. No AI model runs inside the prototype: scores, questions and reports come from fixed rules, not from a model.
 
 ## Fictional data and simulated behavior
 
-See [`docs/DATA.md`](docs/DATA.md). In short: all 15 listings, employers, recruiters and the sample student "Jordan Rivera" are invented. Cities are real place names used only for location matching. Nothing is sent to a server, there are no accounts and no real employer integrations, and applying is out of scope by design.
+See [`docs/DATA.md`](docs/DATA.md). In short: all 21 listings, employers, recruiters and the six sample students are invented. Cities are real place names used only for location matching, and travel times are invented estimates. Nothing is sent to a server, there are no accounts and no real employer integrations, and applying is out of scope by design.
 
 ---
 

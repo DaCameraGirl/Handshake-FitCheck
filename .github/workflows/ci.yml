@@ -37,6 +37,16 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 14
+      - name: Capture screenshots and the guided demo video
+        run: |
+          node scripts/serve.mjs &
+          for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://localhost:4173/ > /dev/null && break; sleep 1; done
+          node scripts/capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fitcheck-media
+          path: media
+          retention-days: 14
 
   deploy:
     name: Publish to GitHub Pages
