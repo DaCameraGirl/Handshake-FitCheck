@@ -34,9 +34,13 @@ function slotLabel(slot) {
   const [d, b] = slot.split('-');
   return `${DAY_NAMES[d]} ${b}`;
 }
-function listJoin(items) {
+function listJoin(items, word = 'and') {
   if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(', ')} ${word} ${items[items.length - 1]}`;
+}
+/** "Bachelor's", "Master's", "PhD" */
+export function degreeName(level) {
+  return level === 'PhD' ? 'PhD' : `${level}'s`;
 }
 
 /** Hourly range for a listing, or null when unknown. Unpaid returns {min:0,max:0}. */
@@ -69,14 +73,14 @@ export function checkDegree(p, o) {
   const d = o.degree;
   if (!d) return check('degree', 'unknown', 'The employer did not list degree or major requirements. Confirm with them before applying.');
   if (!d.levels.includes(p.degreeLevel)) {
-    return check('degree', 'conflict', `This role accepts ${listJoin(d.levels.map((l) => `${l}'s`))} students. Your profile says ${p.degreeLevel}'s.`);
+    return check('degree', 'conflict', `This role accepts ${listJoin(d.levels.map(degreeName), 'or')} students. Your profile says ${degreeName(p.degreeLevel)}.`);
   }
-  if (d.majors === 'any') return check('degree', 'match', `Open to ${p.degreeLevel}'s students in any major.`);
-  if (d.majors.includes(p.major)) return check('degree', 'match', `${p.degreeLevel}'s in ${p.major} is listed as eligible.`);
+  if (d.majors === 'any') return check('degree', 'match', `Open to ${degreeName(p.degreeLevel)} students in any major.`);
+  if (d.majors.includes(p.major)) return check('degree', 'match', `${degreeName(p.degreeLevel)} in ${p.major} is listed as eligible.`);
   if (d.majorsRequired) {
-    return check('degree', 'conflict', `Requires a major in ${listJoin(d.majors)}. Your major, ${p.major}, is not on that list.`);
+    return check('degree', 'conflict', `Requires a major in ${listJoin(d.majors, 'or')}. Your major, ${p.major}, is not on that list.`);
   }
-  return check('degree', 'partial', `Prefers ${listJoin(d.majors)} majors. ${p.major} is not listed, but it is not required.`);
+  return check('degree', 'partial', `Prefers ${listJoin(d.majors, 'or')} majors. ${p.major} is not listed, but it is not required.`);
 }
 
 export function checkGraduation(p, o) {
@@ -94,7 +98,7 @@ export function checkLocation(p, o) {
   if (!o.workMode) return check('location', 'unknown', 'The employer did not say whether this role is remote, hybrid or on site.');
   const modeLabel = { remote: 'remote', hybrid: 'hybrid', onsite: 'on site' }[o.workMode];
   if (!p.workModes.includes(o.workMode)) {
-    const wanted = p.workModes.length ? listJoin(p.workModes.map((m) => ({ remote: 'remote', hybrid: 'hybrid', onsite: 'on site' }[m]))) : 'no work modes';
+    const wanted = p.workModes.length ? listJoin(p.workModes.map((m) => ({ remote: 'remote', hybrid: 'hybrid', onsite: 'on site' }[m])), 'or') : 'no work modes';
     return check('location', 'conflict', `This role is ${modeLabel}. You asked for ${wanted}.`);
   }
   if (o.workMode === 'remote') return check('location', 'match', 'Fully remote, which you accept.');

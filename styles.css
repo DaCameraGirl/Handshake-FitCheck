@@ -259,7 +259,8 @@ input[aria-invalid="true"] { border-color: var(--low); background: var(--danger-
 }
 @media (max-width: 900px) {
   .topbar-inner { flex-wrap: wrap; gap: 0 16px; padding-top: 8px; }
-  .mainnav { order: 3; flex-basis: 100%; overflow-x: auto; }
+  .mainnav { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
+  .mainnav::-webkit-scrollbar { display: none; }
   .mainnav a { padding: 12px 10px; }
   .how-btn { margin-left: auto; }
 }
@@ -281,6 +282,7 @@ input[aria-invalid="true"] { border-color: var(--low); background: var(--danger-
   .sched { border-spacing: 4px; }
   .panel { padding: 16px; }
   .brand { font-size: 1.05rem; }
+  .mainnav a { padding: 12px 8px; }
   .how-btn { padding: 6px 10px; min-height: 36px; font-size: .9rem; }
   .sort { flex: 1; }
   .sort select { flex: 1; }
