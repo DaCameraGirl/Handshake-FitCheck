@@ -303,7 +303,7 @@ function renderDetail(keepFocus) {
   withFocus(() => {
     const c = ctx();
     const pane = $('#detail-pane-body');
-    if (view === 'discover' || view === 'dismissed') {
+    if ((view === 'discover' || view === 'dismissed') && !narrow.matches) {
       pane.innerHTML = selectedId ? detailHtml(c, byId.get(selectedId), 'pane', detailTab) : '<p class="pane-empty">Select an opportunity to see why it fits.</p>';
     }
     if ($('#detail-dialog').open && dialogId) $('#detail-dialog-body').innerHTML = detailHtml(c, byId.get(dialogId), 'dlg-detail', detailTab);
@@ -468,7 +468,7 @@ function renderTracker() {
   }
   board.innerHTML = TRACKER_STAGES.map((s) => {
     const items = ids.filter((id) => state.tracker[id] === s.id).map((id) => byId.get(id)).sort((a, b) => scores.get(b.id).score - scores.get(a.id).score);
-    return `<section class="column" aria-labelledby="col-${s.id}">
+    return `<section class="column" id="stage-${s.id}" aria-labelledby="col-${s.id}">
       <h2 id="col-${s.id}">${s.label} <span class="count">${items.length}</span></h2>
       ${items.length ? `<ul class="column-list">${items.map((o) => {
         const r = scores.get(o.id);

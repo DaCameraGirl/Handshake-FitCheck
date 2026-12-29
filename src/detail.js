@@ -157,7 +157,7 @@ export function scheduleGridHtml(week, { interactive = false, caption = 'Your we
     const marks = [c.cls && 'Class', c.job && 'Job', c.shift && (c.onsite ? 'Shift, in person' : 'Shift')].filter(Boolean);
     const inner = `<span class="wk-marks">${marks.map((m) => `<span>${m}</span>`).join('') || '<span class="wk-free">Free</span>'}</span>${c.travel ? '<span class="wk-flag">Travel</span>' : c.overlap ? '<span class="wk-flag">Overlap</span>' : ''}`;
     return interactive
-      ? `<td><button type="button" class="${cls}" data-wk-toggle="${c.slot}" aria-pressed="${c.cls}" aria-label="${esc(c.label)} Select to ${c.cls ? 'remove' : 'add'} a class here in the simulation.">${inner}</button></td>`
+      ? `<td><button type="button" class="${cls}" data-wk-toggle="${c.slot}" aria-pressed="${c.cls}"><span class="visually-hidden">${esc(c.label)} Select to ${c.cls ? 'remove' : 'add'} a class here in the simulation. </span><span aria-hidden="true" class="wk-inner">${inner}</span></button></td>`
       : `<td><div class="${cls}" role="img" aria-label="${esc(c.label)}">${inner}</div></td>`;
   }).join('')}</tr>`).join('');
   return `<div class="table-wrap"><table class="week"><caption>${esc(caption)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>
@@ -244,15 +244,15 @@ function questionsTab(ctx, o, r) {
 
 /* ---------- Readiness ---------- */
 
-function readinessTab(ctx, o, r) {
+function readinessTab(ctx, o, r, idPrefix) {
   const stage = ctx.state.tracker[o.id];
   const rep = readinessReport(ctx.profile, o, stage, r);
   const icons = { blocker: 'Blocker', action: 'Next step', question: 'Ask', optional: 'Optional', decide: 'Decide', urgent: 'Deadline soon', info: 'Deadline' };
   return `<div class="ready-head">${readinessBadge(rep.level)}<p class="ready-headline">${esc(rep.headline)}</p></div>
     <ol class="ready-steps">${rep.steps.map((s) => `<li class="step-${s.kind}"><span class="step-kind">${icons[s.kind]}</span> ${esc(s.text)}</li>`).join('')}</ol>
     <div class="field ready-stage">
-      <label for="stage-${o.id}">Tracker stage</label>
-      <select id="stage-${o.id}" data-stage="${o.id}">
+      <label for="${idPrefix}-stage">Tracker stage</label>
+      <select id="${idPrefix}-stage" data-stage="${o.id}">
         <option value="">Not tracked</option>
         ${TRACKER_STAGES.map((s) => `<option value="${s.id}"${stage === s.id ? ' selected' : ''}>${s.label}</option>`).join('')}
       </select>
@@ -268,7 +268,7 @@ const CHANGE_LABELS = {
   jobBlocks: 'current job times', city: 'home city', degreeLevel: 'degree', major: 'major', gradMonth: 'graduation', types: 'opportunity types', fields: 'career fields', authorization: 'work authorization',
 };
 
-function whatIfTab(ctx, o) {
+function whatIfTab(ctx, o, r, idPrefix) {
   const d = ctx.draft;
   const before = ctx.scores.get(o.id);
   const after = ctx.draftScores.get(o.id);
@@ -280,12 +280,12 @@ function whatIfTab(ctx, o) {
       <div><p class="hint">Now</p>${ring(before, 'ring-sm')}<p class="band-text-${before.band.id}">${before.band.label}</p></div>
       <span class="wi-arrow" aria-hidden="true">→</span>
       <div><p class="hint">With these changes</p>${ring(after, 'ring-sm')}<p class="band-text-${after.band.id}">${after.band.label}</p></div>
-      <p class="wi-summary" id="wi-summary">${changes.length ? `Simulating a change to ${changes.map((k) => CHANGE_LABELS[k] || k).join(', ')}. ${moved.length} listing${moved.length === 1 ? '' : 's'} would change band.` : 'No changes yet. Adjust anything below.'}</p>
+      <p class="wi-summary" id="${idPrefix}-wi-summary">${changes.length ? `Simulating a change to ${changes.map((k) => CHANGE_LABELS[k] || k).join(', ')}. ${moved.length} listing${moved.length === 1 ? '' : 's'} would change band.` : 'No changes yet. Adjust anything below.'}</p>
     </div>
     <div class="grid-2 wi-controls">
-      <div class="field"><label for="wi-hours">Most hours each week</label><input id="wi-hours" type="number" min="1" max="60" value="${d.maxHours}" data-wi="maxHours"></div>
-      <div class="field"><label for="wi-pay">Minimum pay ($ per hour)</label><input id="wi-pay" type="number" min="0" max="200" value="${d.minHourly}" data-wi="minHourly"></div>
-      <div class="field field-check"><label class="check"><input type="checkbox" id="wi-relocate" data-wi="willingToRelocate" ${d.willingToRelocate ? 'checked' : ''}> Willing to relocate</label></div>
+      <div class="field"><label for="${idPrefix}-wi-hours">Most hours each week</label><input id="${idPrefix}-wi-hours" type="number" min="1" max="60" value="${d.maxHours}" data-wi="maxHours"></div>
+      <div class="field"><label for="${idPrefix}-wi-pay">Minimum pay ($ per hour)</label><input id="${idPrefix}-wi-pay" type="number" min="0" max="200" value="${d.minHourly}" data-wi="minHourly"></div>
+      <div class="field field-check"><label class="check"><input type="checkbox" id="${idPrefix}-wi-relocate" data-wi="willingToRelocate" ${d.willingToRelocate ? 'checked' : ''}> Willing to relocate</label></div>
       <fieldset class="field"><legend>Work modes</legend><div class="check-list check-row">${WORK_MODES.map((m) => `<label class="check"><input type="checkbox" data-wi-mode="${m.id}" ${d.workModes.includes(m.id) ? 'checked' : ''}> ${m.label}</label>`).join('')}</div></fieldset>
     </div>
     <h3 class="section-title">Simulate your class schedule</h3>

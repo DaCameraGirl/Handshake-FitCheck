@@ -110,7 +110,7 @@ test('full student workflow: review, save, dismiss, edit preferences, and persis
   // 6. Tracker shows the saved listing; removing it empties the tracker. Dismissed tab restores.
   await page.getByRole('link', { name: /^Tracker/ }).click();
   await expect(page.locator('#tracker-heading')).toBeFocused();
-  await expect(page.locator('#col-saved')).toContainText('1');
+  await expect(page.locator('#stage-saved')).toContainText('1');
   await page.getByLabel('Stage for Data Analyst Intern').selectOption('');
   await expect(page.locator('#tracker-board')).toContainText('Nothing tracked yet');
   await page.getByRole('link', { name: /^Dismissed/ }).click();
@@ -356,14 +356,14 @@ test('schedule grid shows class overlaps and the travel legend', async ({ page }
   await expect(d.locator('.tab-dot')).toHaveCount(1);
   const p = await showTab(d, 'schedule');
   await expect(p.locator('.week')).toBeVisible();
-  await expect(p.locator('.wk-overlap')).toHaveCount(2);
+  await expect(p.locator('.week .wk-overlap')).toHaveCount(2);
   await expect(p.getByRole('img', { name: /Tuesday afternoon.*Conflict: the shift overlaps/ })).toBeVisible();
   await expect(p.locator('.wk-legend')).toContainText('Travel conflict');
   await noHorizontalOverflow(page, 'schedule tab');
   await closeDetails(page);
   const t = await openDetails(page, 'ccu-biz-analyst');
   const tp = await showTab(t, 'schedule');
-  await expect(tp.locator('.wk-travel')).toHaveCount(1);
+  await expect(tp.locator('.week .wk-travel')).toHaveCount(1);
   await expect(tp).toContainText('about 20 minutes away');
 });
 
@@ -421,12 +421,12 @@ test('readiness report gives next steps and moves the tracker stage', async ({ p
   await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
   await closeDetails(page);
   await page.getByRole('link', { name: /^Tracker/ }).click();
-  await expect(page.locator('#col-researching')).toContainText('Backend Developer Intern');
+  await expect(page.locator('#stage-researching')).toContainText('Backend Developer Intern');
   await page.getByLabel('Stage for Backend Developer Intern').selectOption('interview');
-  await expect(page.locator('#col-interview')).toContainText('Backend Developer Intern');
+  await expect(page.locator('#stage-interview')).toContainText('Backend Developer Intern');
   await noHorizontalOverflow(page, 'tracker');
   await page.reload();
-  await expect(page.locator('#col-interview')).toContainText('Backend Developer Intern');
+  await expect(page.locator('#stage-interview')).toContainText('Backend Developer Intern');
 });
 
 test('what if simulates changes instantly and saves nothing until Apply', async ({ page }) => {
@@ -438,9 +438,9 @@ test('what if simulates changes instantly and saves nothing until Apply', async 
   await p.getByRole('button', { name: /Thursday afternoon/ }).click();
   await expect(p.locator('.wi-compare .ring').nth(1)).toHaveAttribute('aria-label', /Fit score 100 out of 100/);
   await expect(p.locator('.wi-compare .ring').first()).toHaveAttribute('aria-label', /Fit score 79/);
-  await expect(p.locator('#wi-summary')).toContainText('class times');
+  await expect(p.locator('.wi-summary')).toContainText('class times');
   await p.getByLabel('Most hours each week').fill('30');
-  await expect(p.locator('#wi-summary')).toContainText('weekly hours');
+  await expect(p.locator('.wi-summary')).toContainText('weekly hours');
   // Not saved: the card and storage still use the real preferences.
   expect(await scoreOf(page, 'chs-backend-intern')).toBe(79);
   await page.reload();
@@ -451,7 +451,7 @@ test('what if simulates changes instantly and saves nothing until Apply', async 
   const p2 = await showTab(d2, 'whatif');
   await p2.getByRole('button', { name: /Tuesday afternoon/ }).click();
   await p2.getByRole('button', { name: 'Discard simulation' }).click();
-  await expect(p2.locator('#wi-summary')).toContainText('No changes yet');
+  await expect(p2.locator('.wi-summary')).toContainText('No changes yet');
   await p2.getByRole('button', { name: /Tuesday afternoon/ }).click();
   await p2.getByRole('button', { name: /Thursday afternoon/ }).click();
   await p2.getByRole('button', { name: 'Apply to my preferences' }).click();
@@ -540,7 +540,7 @@ test('guided demo walks from discovery to a decision and restores the student st
       await expect(panel(root).locator('.wi-compare .ring').nth(1)).toHaveAttribute('aria-label', /Fit score 100/);
     }
     if (i === 6) await expect(page.locator('table.compare thead th')).toHaveCount(4);
-    if (i === 7) await expect(page.locator('#col-ready')).toContainText('Data Analyst Intern');
+    if (i === 7) await expect(page.locator('#stage-ready')).toContainText('Data Analyst Intern');
     await page.locator('#tour-next').click();
   }
   expect(new Set(titles).size).toBe(9);
