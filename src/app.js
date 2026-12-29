@@ -561,7 +561,15 @@ $('#reset-profile').addEventListener('click', () => {
   toast(`Preferences reset to the sample student, ${SAMPLE_PROFILE.name}.`);
 });
 
-window.addEventListener('hashchange', () => onRoute());
+const VIEWS = ['discover', 'saved', 'dismissed', 'profile'];
+window.addEventListener('hashchange', () => {
+  // Only view names route. Anything else (such as the skip link's #main) keeps the current view.
+  if (VIEWS.includes(location.hash.slice(1)) || !location.hash) onRoute();
+});
+$('.skip-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  $('#main').focus();
+});
 window.addEventListener('storage', (e) => {
   if (e.key !== 'fitcheck:v1') return;
   Object.assign(state, loadState());

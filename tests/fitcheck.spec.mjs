@@ -2,17 +2,19 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 // Every test starts with an empty localStorage (Playwright gives each test a fresh context).
+const browserErrors = new WeakMap();
 test.beforeEach(async ({ page }, info) => {
-  info.errors = [];
-  page.on('console', (m) => { if (m.type() === 'error') info.errors.push(m.text()); });
-  page.on('pageerror', (e) => info.errors.push(e.message));
-  page.on('requestfailed', (r) => info.errors.push(`request failed ${r.url()}`));
-  page.on('response', (r) => { if (r.status() >= 400) info.errors.push(`${r.status()} ${r.url()}`); });
+  const errors = [];
+  browserErrors.set(info, errors);
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('requestfailed', (r) => errors.push(`request failed ${r.url()}`));
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
   await page.goto('./');
   await expect(page.locator('#cards > li').first()).toBeVisible();
 });
 test.afterEach(async ({}, info) => {
-  expect(info.errors, 'browser console errors and failed requests').toEqual([]);
+  expect(browserErrors.get(info), 'browser console errors and failed requests').toEqual([]);
 });
 
 const card = (page, id) => page.locator(`#cards > li[data-id="${id}"]`);
@@ -45,8 +47,10 @@ async function closeDetails(page) {
 }
 
 test('shows the prototype notice, attribution and scored listings without overflow', async ({ page }) => {
-  await expect(page.getByText('Prototype with made-up data.')).toBeVisible();
-  await expect(page.getByText(/independent feature concept/i).first()).toBeVisible();
+  const banner = page.getByRole('region', { name: 'Prototype notice' });
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Prototype with made-up data.');
+  await expect(banner).toContainText('independent feature concept');
   await expect(page.locator('footer')).toContainText('Angela Hudson Nelson');
   await expect(page.locator('footer')).toContainText('Founder & Creator, DaCameraGirl Studios');
   await expect(page.locator('#cards > li')).toHaveCount(15);

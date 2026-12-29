@@ -226,7 +226,7 @@ input[aria-invalid="true"] { border-color: var(--low); background: var(--danger-
 .sched abbr { text-decoration: none; }
 .sched-cell { display: block; position: relative; width: 52px; height: 40px; cursor: pointer; }
 .sched-cell input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
-.sched-cell span { position: absolute; inset: 0; border-radius: 8px; border: 1px solid #cdd2e1; background: #fbfbfe; }
+.sched-cell span { pointer-events: none; position: absolute; inset: 0; border-radius: 8px; border: 1px solid #cdd2e1; background: #fbfbfe; }
 .sched-cell input:checked + span { background: var(--brand); border-color: var(--brand); }
 .sched-cell input:checked + span::after { content: "Class"; color: #fff; font-size: .72rem; font-weight: 700; position: absolute; inset: 0; display: grid; place-items: center; }
 .sched-cell input:focus-visible + span { box-shadow: var(--focus); }
