@@ -160,7 +160,7 @@ legend { font-weight: 700; margin-bottom: 8px; font-size: .95rem; padding: 0; }
 .ring-lg { --size: 92px; }
 .ring-lg span { font-size: 1.7rem; }
 .ring-sm { --size: 44px; }
-.ring-sm span { width: calc(var(--size) - 10px); height: calc(var(--size) - 10px); font-size: .95rem; }
+.ring-sm span { width: calc(var(--size) - 10px); height: calc(var(--size) - 10px); font-size: .9rem; letter-spacing: -.02em; }
 .band-strong { --c: var(--strong); }
 .band-good { --c: var(--good); }
 .band-partial { --c: var(--partial); }
@@ -295,7 +295,7 @@ input[aria-invalid="true"] { border-color: var(--low); background: var(--danger-
 .compare .s-unknown, .compare .s-partial { color: var(--partial); }
 
 /* Tabs */
-.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; margin: 0 -4px; padding: 0 4px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px 4px; border-bottom: 1px solid var(--line); margin: 0 -4px; padding: 0 4px; }
 .tabs [role="tab"] { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 10px 8px; font-weight: 650; color: var(--muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px 8px 0 0; }
 .tabs [role="tab"]:hover { color: var(--ink); background: var(--panel); }
 .tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
@@ -328,6 +328,11 @@ button.wk:hover { border-color: var(--ink); }
 .wk-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; margin: 4px 0 0; font-size: .82rem; color: var(--muted); }
 .wk-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .wk-key { width: 16px; height: 12px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; min-height: 0; padding: 0; }
+.wk-key.wk-overlap { border: 2px solid var(--low); }
+.wk-key.wk-travel { border: 2px dashed var(--low); }
+.wk-key.wk-class { border-color: #b9beb6; }
+.wk-key.wk-job { border-color: #8fcfcc; }
+.wk-key.wk-shift { border-color: var(--lime-line); }
 
 /* Eligibility analysis */
 .ea-block { display: flex; flex-direction: column; gap: 8px; }
