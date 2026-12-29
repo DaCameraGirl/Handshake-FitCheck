@@ -131,7 +131,7 @@ test('eligibility conflicts cap the score and clear when the profile changes', a
 
   await page.getByRole('link', { name: 'My preferences' }).click();
   await page.getByLabel('Degree you are earning').selectOption('Master');
-  await page.getByLabel('Major').selectOption('Data Science');
+  await page.getByLabel('Major', { exact: true }).selectOption('Data Science');
   await page.getByRole('link', { name: 'See my matches' }).click();
   await expect.poll(() => scoreOf(page, 'tcl-ds-fellow')).toBe(100);
   await expect(card(page, 'tcl-ds-fellow')).not.toContainText('Eligibility conflict');
@@ -664,7 +664,7 @@ test('the comparison exports as a CSV file with every check', async ({ page }) =
 
 test('each row shows a score breakdown, normalized pay and days to the deadline', async ({ page }) => {
   const row = card(page, 'qsc-fin-analyst');
-  await expect(row.getByRole('img', { name: /Score breakdown: .*Degree and major eligibility conflict/ })).toBeAttached();
+  await expect(row.getByRole('img', { name: /Score breakdown: .*Degree and major: eligibility conflict/ })).toBeAttached();
   await expect(row.locator('.bd')).toHaveCount(7);
   await expect(row.locator('.card-pay')).toContainText('$34.62 to $38.46');
   await expect(card(page, 'lra-data-intern').locator('.card-due')).toContainText('in 26 days');

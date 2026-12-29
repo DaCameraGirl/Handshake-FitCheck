@@ -33,7 +33,7 @@ export function ring(result, size = '') {
 
 /** Seven segments, one per check, sized by weight and filled by how many points it earned. */
 export function breakdownHtml(r, large = false) {
-  const desc = r.checks.map((c) => `${c.label} ${statusText(c).toLowerCase()}`).join(', ');
+  const desc = r.checks.map((c) => `${c.label}: ${statusText(c).toLowerCase()}`).join('. ');
   return `<div class="breakdown${large ? ' breakdown-lg' : ''}" role="img" aria-label="Score breakdown: ${esc(desc)}">${r.checks.map((c) => `<span class="bd bd-${c.status}" style="flex-grow:${c.weight}"></span>`).join('')}</div>`;
 }
 

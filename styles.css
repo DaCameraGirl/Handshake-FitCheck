@@ -587,7 +587,7 @@ body.touring dialog[open] { position: fixed; inset: 0; margin: auto; z-index: 30
   .sidebar { padding: 8px 12px; }
   .cmdk-btn { order: 6; flex-basis: 100%; max-width: none; }
   .cmdk-btn kbd { display: none; }
-  .student-switch label { display: none; }
+  .student-switch label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .student-switch select { max-width: 150px; }
   .side-actions .btn { padding: 4px 10px; min-height: 32px; font-size: .84rem; }
   .page-head { padding-top: 14px; }
