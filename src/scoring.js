@@ -1,9 +1,10 @@
 // Deterministic compatibility scoring. Pure functions only: same profile + same listing = same result.
-import { DAY_NAMES, OPPORTUNITY_TYPES } from './data.js';
+import { DAY_NAMES, OPPORTUNITY_TYPES, BLOCKS, TRAVEL_BUFFER, POSTING_AUTH } from './data.js';
 
 // Every weight is even, so half points are whole numbers and the shown points always add up to the score.
 export const WEIGHTS = { degree: 20, graduation: 16, location: 14, pay: 16, hours: 10, schedule: 14, goals: 10 };
 export const CHECK_LABELS = {
+  authorization: 'Work authorization',
   degree: 'Degree and major', graduation: 'Graduation date', location: 'Work mode and location',
   pay: 'Pay', hours: 'Weekly hours', schedule: 'Class schedule', goals: 'Career goals',
 };
@@ -71,12 +72,33 @@ export function describeHours(hours) {
   return hours.min === hours.max ? `${hours.min} hours a week` : `${hours.min} to ${hours.max} hours a week`;
 }
 
-function check(key, status, detail) {
+function check(key, status, detail, extra = {}) {
   return {
-    key, label: CHECK_LABELS[key], status, detail, weight: WEIGHTS[key],
-    eligibility: ELIGIBILITY_KEYS.includes(key),
+    key, label: CHECK_LABELS[key], status, detail, weight: WEIGHTS[key] ?? 0,
+    eligibility: ELIGIBILITY_KEYS.includes(key) || key === 'authorization',
     availability: AVAILABILITY_KEYS.includes(key),
+    gate: key === 'authorization',
+    ...extra,
   };
+}
+
+/**
+ * Work authorization is a gate, not a scored check: it earns no points, but a stated
+ * conflict caps the score like any other eligibility conflict. FitCheck only compares
+ * the student's own answer with the posting's own words.
+ */
+export function checkAuthorization(p, o) {
+  const needs = p.authorization === 'needs-sponsorship';
+  if (!o.workAuth) {
+    return needs
+      ? check('authorization', 'unknown', 'The posting does not say whether it can sponsor work visas. Ask before you apply.')
+      : check('authorization', 'match', 'You said you do not need sponsorship, so the posting not mentioning it does not limit you.');
+  }
+  if (o.workAuth === 'no-sponsorship' && needs) {
+    return check('authorization', 'conflict', 'The posting says it cannot sponsor work visas. You said you will need sponsorship.');
+  }
+  if (needs) return check('authorization', 'match', 'The posting says it is open to students who need sponsorship.');
+  return check('authorization', 'match', `The posting says: ${POSTING_AUTH[o.workAuth].toLowerCase()}. You do not need sponsorship.`);
 }
 
 export function checkDegree(p, o) {
@@ -140,14 +162,59 @@ export function checkSchedule(p, o) {
   const s = o.schedule;
   if (!s) return check('schedule', 'unknown', 'The employer did not share when shifts happen, so class conflicts cannot be checked.');
   if (s.flexible) return check('schedule', 'match', 'Flexible hours you set yourself, so classes are not a problem.');
-  if (o.start && monthIndex(p.gradMonth) < monthIndex(o.start)) {
+  const afterGrad = o.start && monthIndex(p.gradMonth) < monthIndex(o.start);
+  const jobs = new Set(p.jobBlocks || []);
+  if (afterGrad && jobs.size === 0) {
     return check('schedule', 'match', `Starts ${formatMonth(o.start)}, after you graduate in ${formatMonth(p.gradMonth)}, so your current classes will be finished.`);
   }
-  const busy = new Set(p.classes);
-  const clashes = s.shifts.filter((slot) => busy.has(slot));
-  if (clashes.length === 0) return check('schedule', 'match', `Shifts on ${listJoin(s.shifts.map(slotLabel))} avoid all of your classes.`);
-  // Class times are firm, so any overlap is a conflict, not a partial fit.
-  return check('schedule', 'conflict', `${clashes.length} of ${s.shifts.length} shifts overlap your classes: ${listJoin(clashes.map(slotLabel))}.`);
+  const classes = new Set(afterGrad ? [] : p.classes);
+  const classClash = s.shifts.filter((slot) => classes.has(slot));
+  const jobClash = s.shifts.filter((slot) => jobs.has(slot));
+  const travel = travelConflicts(p, o).filter((t) => !classes.has(t.shift) && !jobs.has(t.shift));
+  const parts = [];
+  if (classClash.length) parts.push(`${classClash.length} of ${s.shifts.length} shifts overlap your classes: ${listJoin(classClash.map(slotLabel))}.`);
+  if (jobClash.length) parts.push(`${jobClash.length} of ${s.shifts.length} shifts overlap your current job: ${listJoin(jobClash.map(slotLabel))}.`);
+  for (const t of travel) parts.push(t.detail);
+  const extra = { classClash, jobClash, travel };
+  if (!parts.length) {
+    const what = jobs.size ? 'your classes, your current job and travel time' : 'all of your classes';
+    return check('schedule', 'match', `Shifts on ${listJoin(s.shifts.map(slotLabel))} avoid ${what}.`, extra);
+  }
+  // Class times, current job hours and travel are firm, so any clash is a conflict, not a partial fit.
+  return check('schedule', 'conflict', parts.join(' '), extra);
+}
+
+const BLOCK_EDGES = { 'morning|afternoon': '12 PM', 'afternoon|evening': '5 PM' };
+
+/** Which shift days need a trip to the workplace. Null means the posting does not say. */
+export function onsiteShifts(o) {
+  if (!o.schedule || o.schedule.flexible || o.workMode === 'remote' || !o.workMode) return [];
+  if (o.workMode === 'onsite') return o.schedule.shifts;
+  if (!o.onsiteDays) return null;
+  return o.schedule.shifts.filter((slot) => o.onsiteDays.includes(slot.split('-')[0]));
+}
+
+/**
+ * A trip conflict happens when an in person shift sits right before or after a class or
+ * current job block on the same day and the one way trip is longer than TRAVEL_BUFFER.
+ */
+export function travelConflicts(p, o) {
+  const shifts = onsiteShifts(o);
+  if (!shifts || !shifts.length || o.travelMinutes == null || o.travelMinutes <= TRAVEL_BUFFER || o.city !== p.city) return [];
+  const busy = new Map([...(p.classes || []).map((c) => [c, 'class']), ...(p.jobBlocks || []).map((j) => [j, 'current job'])]);
+  const out = [];
+  for (const shift of shifts) {
+    const [day, block] = shift.split('-');
+    const i = BLOCKS.indexOf(block);
+    const before = BLOCKS[i - 1] && `${day}-${BLOCKS[i - 1]}`;
+    const after = BLOCKS[i + 1] && `${day}-${BLOCKS[i + 1]}`;
+    if (before && busy.has(before)) {
+      out.push({ shift, other: before, detail: `On ${DAY_NAMES[day]} your ${busy.get(before)} ends at ${BLOCK_EDGES[`${BLOCKS[i - 1]}|${block}`]} and this shift starts then, about ${o.travelMinutes} minutes away.` });
+    } else if (after && busy.has(after)) {
+      out.push({ shift, other: after, detail: `On ${DAY_NAMES[day]} this shift ends at ${BLOCK_EDGES[`${block}|${BLOCKS[i + 1]}`]} when your ${busy.get(after)} starts, about ${o.travelMinutes} minutes away.` });
+    }
+  }
+  return out;
 }
 
 export function checkGoals(p, o) {
@@ -167,11 +234,12 @@ export function bandFor(score) {
 /** Full, explainable fit result for one listing. */
 export function scoreOpportunity(profile, opp) {
   const checks = CHECKS.map((fn) => fn(profile, opp));
+  const gates = [checkAuthorization(profile, opp)];
   const raw = Math.round(checks.reduce((sum, c) => sum + c.weight * CREDIT[c.status], 0));
-  const eligibilityConflicts = checks.filter((c) => c.eligibility && c.status === 'conflict');
+  const eligibilityConflicts = [...gates, ...checks].filter((c) => c.eligibility && c.status === 'conflict');
   // Any firm availability check that is not fully met (conflict, or a range that can go past the limit).
   const availabilityConflicts = checks.filter((c) => c.availability && (c.status === 'conflict' || c.status === 'partial'));
-  const missing = checks.filter((c) => c.status === 'unknown');
+  const missing = [...gates, ...checks].filter((c) => c.status === 'unknown');
   let score = raw;
   let capReason = null;
   if (eligibilityConflicts.length && raw > ELIGIBILITY_CAP) {
@@ -191,6 +259,7 @@ export function scoreOpportunity(profile, opp) {
     capReason,
     band: bandFor(score),
     checks,
+    gates,
     eligibilityConflicts,
     availabilityConflicts,
     missing,
@@ -217,7 +286,7 @@ export const SORTS = {
   newest: { label: 'Newest posted', cmp: (a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title) },
 };
 
-export const DEFAULT_FILTERS = { query: '', types: [], modes: [], minScore: 0, hideIneligible: false, completeOnly: false };
+export const DEFAULT_FILTERS = { query: '', types: [], modes: [], minScore: 0, hideIneligible: false, hideSchedule: false, completeOnly: false };
 
 export function matchesFilters(opp, result, f) {
   if (f.query) {
@@ -229,6 +298,7 @@ export function matchesFilters(opp, result, f) {
   if (f.modes.length && !f.modes.includes(opp.workMode)) return false;
   if (result.score < f.minScore) return false;
   if (f.hideIneligible && result.eligibilityConflicts.length) return false;
+  if (f.hideSchedule && result.availabilityConflicts.length) return false;
   if (f.completeOnly && result.missing.length) return false;
   return true;
 }

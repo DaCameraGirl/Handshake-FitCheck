@@ -53,8 +53,8 @@ test('shows the prototype notice, attribution and scored listings without overfl
   await expect(banner).toContainText('independent feature concept');
   await expect(page.locator('footer')).toContainText('Angela Hudson Nelson');
   await expect(page.locator('footer')).toContainText('Founder & Creator, DaCameraGirl Studios');
-  await expect(page.locator('#cards > li')).toHaveCount(15);
-  await expect(page.locator('#result-count')).toContainText('Showing 15 of 15');
+  await expect(page.locator('#cards > li')).toHaveCount(21);
+  await expect(page.locator('#result-count')).toContainText('Showing 21 of 21');
   await noHorizontalOverflow(page, 'discover');
   await openDetails(page, 'ccr-robotics-ra');
   await noHorizontalOverflow(page, 'details');
@@ -72,13 +72,13 @@ test('full student workflow: review, save, dismiss, edit preferences, and persis
   const first = page.locator('#cards > li').first();
   await expect(first).toHaveAttribute('data-id', 'lra-data-intern');
   const detail = await openDetails(page, 'lra-data-intern');
-  await expect(detail.locator('.checks > li')).toHaveCount(7);
+  await expect(detail.locator('.checks > li')).toHaveCount(8); // seven scored checks plus the authorization gate
   await expect(detail).toContainText('7 of 7 checks fit');
   await expect(detail).toContainText('not a promise of an interview');
 
   // 2. Save it from the detail panel.
   await detail.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('[data-count="saved"]')).toHaveText('1');
+  await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
   await closeDetails(page);
   await expect(card(page, 'lra-data-intern').locator('[data-save]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -89,7 +89,7 @@ test('full student workflow: review, save, dismiss, edit preferences, and persis
   await expect(card(page, 'sbm-marketing')).toHaveCount(1);
   await card(page, 'sbm-marketing').getByRole('button', { name: /^Dismiss/ }).click();
   await expect(page.locator('[data-count="dismissed"]')).toHaveText('1');
-  await expect(page.locator('#cards > li')).toHaveCount(14);
+  await expect(page.locator('#cards > li')).toHaveCount(20);
 
   // 4. Change preferences and watch scores recalculate.
   const before = await scoreOf(page, 'lfa-ml-intern');
@@ -101,24 +101,24 @@ test('full student workflow: review, save, dismiss, edit preferences, and persis
 
   // 5. Reload: saved, dismissed and preferences all persist.
   await page.reload();
-  await expect(page.locator('[data-count="saved"]')).toHaveText('1');
+  await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
   await expect(page.locator('[data-count="dismissed"]')).toHaveText('1');
   await expect(card(page, 'sbm-marketing')).toHaveCount(0);
   expect(await scoreOf(page, 'lfa-ml-intern')).toBeGreaterThan(before);
   await expect(page.locator('#profile-chips')).toContainText('Up to 30 hours a week');
 
-  // 6. Saved tab shows the shortlist; Dismissed tab restores.
-  await page.getByRole('link', { name: /^Saved/ }).click();
-  await expect(page.locator('#list-heading')).toHaveText('Saved opportunities');
-  await expect(page.locator('#cards > li')).toHaveCount(1);
-  await card(page, 'lra-data-intern').getByRole('button', { name: /^Save/ }).click();
-  await expect(page.locator('#empty')).toContainText('Nothing saved yet');
+  // 6. Tracker shows the saved listing; removing it empties the tracker. Dismissed tab restores.
+  await page.getByRole('link', { name: /^Tracker/ }).click();
+  await expect(page.locator('#tracker-heading')).toBeFocused();
+  await expect(page.locator('#stage-saved')).toContainText('1');
+  await page.getByLabel('Stage for Data Analyst Intern').selectOption('');
+  await expect(page.locator('#tracker-board')).toContainText('Nothing tracked yet');
   await page.getByRole('link', { name: /^Dismissed/ }).click();
   await expect(page.locator('#cards > li')).toHaveCount(1);
   await card(page, 'sbm-marketing').getByRole('button', { name: /^Restore/ }).click();
   await expect(page.locator('#empty')).toContainText('Nothing dismissed');
   await page.getByRole('link', { name: /Discover/ }).first().click();
-  await expect(page.locator('#cards > li')).toHaveCount(15);
+  await expect(page.locator('#cards > li')).toHaveCount(21);
 });
 
 test('eligibility conflicts cap the score and clear when the profile changes', async ({ page }) => {
@@ -149,7 +149,7 @@ test('missing employer information is flagged and never shown as confirmed', asy
   await expect(d).toContainText('Employer listed 24% of the details');
   // Points shown per check add up exactly to the score (half points are not rounded).
   const pts = await d.locator('.chk-points').allTextContents();
-  const total = pts.reduce((sum, t) => sum + Number(t.split(' ')[0]), 0);
+  const total = pts.filter((t) => !t.startsWith('Gate')).reduce((sum, t) => sum + Number(t.split(' ')[0]), 0);
   expect(total).toBe(38);
   await expect(degree.locator('.chk-points')).toHaveText('10 of 20 points');
   await closeDetails(page);
@@ -167,7 +167,10 @@ test('class schedule changes recalculate conflicts', async ({ page }) => {
   await page.getByLabel('Class on Wednesday morning').uncheck();
   await page.getByRole('link', { name: 'See my matches' }).click();
   const d2 = await openDetails(page, 'sli-it-support');
-  await expect(d2.locator('.checks > li', { hasText: 'Class schedule' })).toContainText('avoid all of your classes');
+  // The two overlaps are gone. The Thursday shift still ends 20 minutes before a class across town, a travel conflict.
+  const sched = d2.locator('.checks > li', { hasText: 'Class schedule' });
+  await expect(sched).not.toContainText('overlap');
+  await expect(sched).toContainText('On Thursday this shift ends at 12 PM when your class starts, about 20 minutes away');
 });
 
 test('search, filters and sorting work together', async ({ page }) => {
@@ -176,12 +179,12 @@ test('search, filters and sorting work together', async ({ page }) => {
   await page.getByLabel('Search opportunities').fill('no such job anywhere');
   await expect(page.locator('#empty')).toContainText('No opportunities match');
   await page.locator('#empty').getByRole('button', { name: 'Clear filters' }).click();
-  await expect(page.locator('#cards > li')).toHaveCount(15);
+  await expect(page.locator('#cards > li')).toHaveCount(21);
 
   await openFilters(page);
   await page.locator('#f-types').getByLabel('Research').check();
   const n = await page.locator('#cards > li').count();
-  expect(n).toBe(5);
+  expect(n).toBe(6);
   await page.locator('#f-modes').getByLabel('Remote').check();
   await expect(page.locator('#cards > li')).toHaveCount(2);
   await expect(page.locator('#filter-count')).toHaveText('2');
@@ -241,9 +244,13 @@ test('keyboard only: skip link, open details, close and return focus', async ({ 
     await expect(page.locator(`#cards [data-open="${opened}"]`)).toBeFocused();
   } else {
     await expect(page.locator('#pane-title')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Enter'); // first control in the pane is Save
-    await expect(page.locator('[data-count="saved"]')).toHaveText('1');
+    await page.keyboard.press('Tab'); // the selected tab is the next stop
+    await expect(page.locator('#detail-pane [data-tab="overview"]')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#detail-pane [data-tab="schedule"]')).toBeFocused();
+    await expect(page.locator('#detail-pane [data-tab="schedule"]')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('End');
+    await expect(page.locator('#detail-pane [data-tab="whatif"]')).toHaveAttribute('aria-selected', 'true');
   }
   // Every interactive element has an accessible name.
   const unnamed = await page.evaluate(() => [...document.querySelectorAll('button, a[href], input, select')]
@@ -332,4 +339,258 @@ test('a class that overlaps one shift is a schedule conflict, while a location m
   const d = await openDetails(page, 'lra-data-intern');
   await expect(d.locator('.checks > li', { hasText: 'Class schedule' }).locator('.chk-status')).toHaveText('Schedule conflict');
   await expect(d.getByRole('region', { name: 'Schedule conflict' })).toContainText('1 of 2 shifts overlap');
+});
+
+/* ---------------- Version 2: decision intelligence ---------------- */
+
+const tab = (root, id) => root.locator(`[role="tab"][data-tab="${id}"]`);
+const panel = (root) => root.locator('[role="tabpanel"]');
+async function showTab(root, id) {
+  await tab(root, id).click();
+  await expect(tab(root, id)).toHaveAttribute('aria-selected', 'true');
+  return panel(root);
+}
+
+test('schedule grid shows class overlaps and the travel legend', async ({ page }) => {
+  const d = await openDetails(page, 'chs-backend-intern');
+  await expect(d.locator('.tab-dot')).toHaveCount(1);
+  const p = await showTab(d, 'schedule');
+  await expect(p.locator('.week')).toBeVisible();
+  await expect(p.locator('.week .wk-overlap')).toHaveCount(2);
+  await expect(p.getByRole('img', { name: /Tuesday afternoon.*Conflict: the shift overlaps/ })).toBeVisible();
+  await expect(p.locator('.wk-legend')).toContainText('Travel conflict');
+  await noHorizontalOverflow(page, 'schedule tab');
+  await closeDetails(page);
+  const t = await openDetails(page, 'ccu-biz-analyst');
+  const tp = await showTab(t, 'schedule');
+  await expect(tp.locator('.week .wk-travel')).toHaveCount(1);
+  await expect(tp).toContainText('about 20 minutes away');
+});
+
+test('eligibility analysis separates hard limits, preferences, posting evidence and unknowns', async ({ page }) => {
+  const d = await openDetails(page, 'qsc-fin-analyst');
+  const p = await showTab(d, 'eligibility');
+  for (const h of ['Hard constraints', 'Flexible preferences', 'What the posting confirms', 'Unknown, not assumed']) await expect(p.getByRole('heading', { name: h })).toBeVisible();
+  await expect(p.locator('section', { hasText: 'Hard constraints' }).locator('.ea-row')).toHaveCount(5);
+  await expect(p.locator('section', { hasText: 'Flexible preferences' }).locator('.ea-row')).toHaveCount(3);
+  await expect(p).toContainText('Eligibility conflict');
+  await closeDetails(page);
+  const m = await openDetails(page, 'mgp-lab-intern');
+  const mp = await showTab(m, 'eligibility');
+  await expect(mp.locator('section', { hasText: 'Unknown, not assumed' }).locator('.ea-row')).toHaveCount(5);
+});
+
+test('pay is normalized only where the posting gives a figure', async ({ page }) => {
+  const d = await openDetails(page, 'qsc-fin-analyst');
+  const p = await showTab(d, 'pay');
+  await expect(p.locator('.pay-table')).toContainText('$34.62 to $38.46');
+  await expect(p.locator('.pay-table')).toContainText('$72,000 to $80,000');
+  await expect(p).toContainText('2,080 hours a year');
+  await closeDetails(page);
+  const m = await openDetails(page, 'mgp-lab-intern');
+  const mp = await showTab(m, 'pay');
+  await expect(mp).toContainText('does not list pay');
+  await expect(mp.locator('.pay-table')).toHaveCount(0);
+});
+
+test('recruiter questions come from real gaps and copy as a message draft', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const full = await openDetails(page, 'kae-test-intern');
+  await expect(await showTab(full, 'questions')).toContainText('nothing missing to ask about');
+  await closeDetails(page);
+  const d = await openDetails(page, 'hlh-ux-intern');
+  const p = await showTab(d, 'questions');
+  const boxes = p.locator('[data-question]');
+  expect(await boxes.count()).toBeGreaterThan(0);
+  await boxes.first().uncheck();
+  await p.getByRole('button', { name: 'Copy selected questions' }).click();
+  await expect(page.locator('#toast')).toContainText('copied as a message draft');
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('Before I apply, could you help with a few questions?');
+  expect(text).toContain('Jordan Rivera');
+  const first = (await p.locator('[data-question] + span strong').first().textContent()).trim();
+  expect(text).not.toContain(first);
+});
+
+test('readiness report gives next steps and moves the tracker stage', async ({ page }) => {
+  const d = await openDetails(page, 'chs-backend-intern');
+  const p = await showTab(d, 'readiness');
+  await expect(p.locator('.badge')).toHaveText('Resolve conflict');
+  await expect(p.locator('.ready-steps li').first()).toContainText('Blocker');
+  await p.getByLabel('Tracker stage').selectOption('researching');
+  await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
+  await closeDetails(page);
+  await page.getByRole('link', { name: /^Tracker/ }).click();
+  await expect(page.locator('#stage-researching')).toContainText('Backend Developer Intern');
+  await page.getByLabel('Stage for Backend Developer Intern').selectOption('interview');
+  await expect(page.locator('#stage-interview')).toContainText('Backend Developer Intern');
+  await noHorizontalOverflow(page, 'tracker');
+  await page.reload();
+  await expect(page.locator('#stage-interview')).toContainText('Backend Developer Intern');
+});
+
+test('what if simulates changes instantly and saves nothing until Apply', async ({ page }) => {
+  const d = await openDetails(page, 'chs-backend-intern');
+  const p = await showTab(d, 'whatif');
+  await expect(p).toContainText('Nothing here changes your saved preferences');
+  await expect(p.getByRole('button', { name: 'Apply to my preferences' })).toBeDisabled();
+  await p.getByRole('button', { name: /Tuesday afternoon/ }).click();
+  await p.getByRole('button', { name: /Thursday afternoon/ }).click();
+  await expect(p.locator('.wi-compare .ring').nth(1)).toHaveAttribute('aria-label', /Fit score 100 out of 100/);
+  await expect(p.locator('.wi-compare .ring').first()).toHaveAttribute('aria-label', /Fit score 79/);
+  await expect(p.locator('.wi-summary')).toContainText('class times');
+  await p.getByLabel('Most hours each week').fill('30');
+  await expect(p.locator('.wi-summary')).toContainText('weekly hours');
+  // Not saved: the card and storage still use the real preferences.
+  expect(await scoreOf(page, 'chs-backend-intern')).toBe(79);
+  await page.reload();
+  expect(await scoreOf(page, 'chs-backend-intern')).toBe(79);
+  await expect(page.locator('#profile-chips')).toContainText('Up to 20 hours a week');
+
+  const d2 = await openDetails(page, 'chs-backend-intern');
+  const p2 = await showTab(d2, 'whatif');
+  await p2.getByRole('button', { name: /Tuesday afternoon/ }).click();
+  await p2.getByRole('button', { name: 'Discard simulation' }).click();
+  await expect(p2.locator('.wi-summary')).toContainText('No changes yet');
+  await p2.getByRole('button', { name: /Tuesday afternoon/ }).click();
+  await p2.getByRole('button', { name: /Thursday afternoon/ }).click();
+  await p2.getByRole('button', { name: 'Apply to my preferences' }).click();
+  await expect(page.locator('#toast')).toContainText('Applied 1 change');
+  await closeDetails(page);
+  await expect.poll(() => scoreOf(page, 'chs-backend-intern')).toBe(100);
+  await page.reload();
+  expect(await scoreOf(page, 'chs-backend-intern')).toBe(100);
+});
+
+test('compare up to four listings side by side, with the limit enforced', async ({ page }) => {
+  for (const id of ['lra-data-intern', 'bps-swe-intern', 'kae-test-intern', 'qsc-fin-analyst']) {
+    await card(page, id).getByRole('button', { name: /^Compare/ }).click();
+  }
+  await expect(page.locator('[data-count="compare"]')).toHaveText('4');
+  await card(page, 'gpu-nlp-ra').getByRole('button', { name: /^Compare/ }).click();
+  await expect(page.locator('#toast')).toContainText('up to 4 listings');
+  await expect(card(page, 'gpu-nlp-ra').locator('[data-compare]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#compare-tray')).toBeVisible();
+  await page.locator('#compare-tray').getByRole('link', { name: 'Open comparison' }).click();
+  await expect(page.locator('#compare-heading')).toBeFocused();
+  const table = page.locator('table.compare');
+  await expect(table.locator('thead th')).toHaveCount(4);
+  await expect(table.locator('tbody tr', { hasText: 'Yearly pay' })).toContainText('$72,000 to $80,000');
+  await expect(table.locator('tbody tr', { hasText: 'Fit score' })).toContainText('Highest');
+  await expect(table.locator('tbody tr', { hasText: 'Degree and major' })).toContainText('Eligibility conflict');
+  await noHorizontalOverflow(page, 'compare');
+  await table.getByRole('button', { name: 'Remove Software Engineering Intern from comparison' }).click();
+  await expect(table.locator('thead th')).toHaveCount(3);
+  await page.reload();
+  await expect(page.locator('table.compare thead th')).toHaveCount(3);
+});
+
+test('sample students change every score through the same rules', async ({ page }) => {
+  await page.getByRole('link', { name: 'My preferences' }).click();
+  await expect(page.locator('[data-scenario]')).toHaveCount(6);
+  await expect(page.locator('[data-scenario="undergrad"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-scenario="international"]').click();
+  await expect(page.locator('[data-scenario="international"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel(/Work authorization/)).toHaveValue('needs-sponsorship');
+  await page.getByRole('link', { name: 'See my matches' }).click();
+  await expect(page.locator('#hero-student')).toContainText('Lin Zhao, sample international student');
+  await expect(page.locator('#profile-chips')).toContainText('Needs visa sponsorship');
+  await expect(card(page, 'lra-data-intern')).toContainText('Eligibility conflict: work authorization');
+  await expect(page.locator('#cards > li').first()).toHaveAttribute('data-id', 'bwa-quant-intern');
+  await page.locator('#toast-undo').click();
+  await expect(page.locator('#hero-student')).toContainText('Jordan Rivera');
+  // A working student: current job hours are firm limits.
+  await page.getByRole('link', { name: 'My preferences' }).click();
+  await page.locator('[data-scenario="working"]').click();
+  await page.getByRole('link', { name: 'See my matches' }).click();
+  await expect(card(page, 'ccr-robotics-ra')).toContainText('Schedule conflict');
+  const d = await openDetails(page, 'ccr-robotics-ra');
+  await expect(d).toContainText('overlap your current job');
+});
+
+test('current job blocks and classes never share a time block', async ({ page }) => {
+  await page.getByRole('link', { name: 'My preferences' }).click();
+  await page.getByLabel('Current job on Tuesday morning').check();
+  await expect(page.locator('#preview-stats')).toContainText('Scores updated');
+  await page.getByLabel('Class on Tuesday morning').check();
+  await expect(page.getByLabel('Current job on Tuesday morning')).not.toBeChecked();
+  await page.getByLabel('Current job on Tuesday morning').check();
+  await expect(page.getByLabel('Class on Tuesday morning')).not.toBeChecked();
+  await page.getByRole('link', { name: 'See my matches' }).click();
+  await expect(card(page, 'lra-data-intern')).toContainText('Schedule conflict');
+  const d = await openDetails(page, 'lra-data-intern');
+  await expect(d).toContainText('overlap your current job');
+  await page.reload();
+  await expect(page.locator('#profile-chips')).toContainText('1 current job block');
+});
+
+test('guided demo walks from discovery to a decision and restores the student state', async ({ page }) => {
+  await card(page, 'kae-test-intern').getByRole('button', { name: /^Save/ }).click();
+  const stored = await page.evaluate(() => localStorage.getItem('fitcheck:v1'));
+  await page.getByRole('button', { name: 'Guided demo' }).click();
+  const tour = page.getByRole('dialog', { name: 'Meet a fictional student' });
+  await expect(tour).toBeVisible();
+  await expect(page.locator('#tour-title')).toBeFocused();
+  const titles = [];
+  for (let i = 0; i < 9; i++) {
+    titles.push(await page.locator('#tour-title').textContent());
+    await expect(page.locator('#tour-step')).toHaveText(`Step ${i + 1} of 9`);
+    if (i === 3) {
+      const root = isNarrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
+      await expect(panel(root).locator('.wi-compare .ring').nth(1)).toHaveAttribute('aria-label', /Fit score 100/);
+    }
+    if (i === 6) await expect(page.locator('table.compare thead th')).toHaveCount(4);
+    if (i === 7) await expect(page.locator('#stage-ready')).toContainText('Data Analyst Intern');
+    await page.locator('#tour-next').click();
+  }
+  expect(new Set(titles).size).toBe(9);
+  await expect(page.locator('#tour')).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Demo finished');
+  expect(await page.evaluate(() => localStorage.getItem('fitcheck:v1'))).toBe(stored);
+  await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
+  await expect(page.locator('#hero-student')).toContainText('Jordan Rivera');
+  // Escape also ends the demo.
+  await page.getByRole('button', { name: 'Guided demo' }).click();
+  await expect(page.locator('#tour-title')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#tour')).toBeHidden();
+});
+
+test('every detail tab, the tracker and the comparison pass accessibility checks', async ({ page }) => {
+  const scan = async (where) => {
+    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const bad = r.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+    expect(bad).toEqual([]);
+  };
+  const d = await openDetails(page, 'chs-backend-intern');
+  for (const t of ['overview', 'schedule', 'eligibility', 'pay', 'questions', 'readiness', 'whatif']) {
+    await showTab(d, t);
+    await scan(`tab ${t}`);
+  }
+  await closeDetails(page);
+  await card(page, 'lra-data-intern').getByRole('button', { name: /^Save/ }).click();
+  await card(page, 'lra-data-intern').getByRole('button', { name: /^Compare/ }).click();
+  await card(page, 'qsc-fin-analyst').getByRole('button', { name: /^Compare/ }).click();
+  await page.getByRole('link', { name: /^Tracker/ }).click();
+  await scan('tracker');
+  await page.getByRole('link', { name: /^Compare/ }).click();
+  await scan('compare');
+  await page.getByRole('button', { name: 'Guided demo' }).click();
+  await scan('guided demo');
+});
+
+test('loads fast and recalculates every score quickly', async ({ page }) => {
+  const nav = await page.evaluate(() => performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd);
+  expect(nav).toBeLessThan(3000);
+  await page.getByRole('link', { name: 'My preferences' }).click();
+  const ms = await page.evaluate(async () => {
+    const input = document.querySelector('#p-hours');
+    const t0 = performance.now();
+    for (let i = 0; i < 20; i++) {
+      input.value = String(10 + i);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return (performance.now() - t0) / 20;
+  });
+  expect(ms, 'average time to rescore all listings').toBeLessThan(100);
 });

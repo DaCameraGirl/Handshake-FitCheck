@@ -3,3 +3,5 @@ playwright-report/
 test-results/
 _site/
 .DS_Store
+media/
+test-results/

@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "test": "node --test tests/scoring.test.mjs",
+    "test": "node --test tests/scoring.test.mjs tests/insights.test.mjs",
     "test:e2e": "playwright test",
     "lint": "node scripts/check-static.mjs"
   },

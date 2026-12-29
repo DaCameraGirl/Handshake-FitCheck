@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Handshake FitCheck: job fit prototype</title>
-  <meta name="description" content="Handshake FitCheck is an independent feature concept that shows students how well each opportunity fits their degree, graduation date, schedule, pay and goals. Prototype with made-up data.">
+  <meta name="description" content="Handshake FitCheck is an independent feature concept that shows students, before they apply, whether an opportunity fits their degree, graduation date, schedule, work authorization, pay and goals. Prototype with made-up data.">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -20,29 +20,35 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#discover">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#d4f65a"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#0f1115" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="brand-text"><span class="brand-small">Handshake</span> FitCheck</span>
       </a>
       <nav class="mainnav" aria-label="Main">
         <a href="#discover" data-view-link="discover">Discover</a>
-        <a href="#saved" data-view-link="saved">Saved <span class="count" data-count="saved">0</span></a>
+        <a href="#tracker" data-view-link="tracker">Tracker <span class="count" data-count="tracker">0</span></a>
+        <a href="#compare" data-view-link="compare">Compare <span class="count" data-count="compare">0</span></a>
         <a href="#dismissed" data-view-link="dismissed">Dismissed <span class="count" data-count="dismissed">0</span></a>
         <a href="#profile" data-view-link="profile">My preferences</a>
       </nav>
-      <button type="button" class="btn btn-ghost how-btn" data-open-how>How scoring works</button>
+      <div class="top-actions">
+        <button type="button" class="btn btn-ghost how-btn" data-open-how>How scoring works</button>
+        <button type="button" class="btn btn-primary" id="start-tour">Guided demo</button>
+      </div>
     </div>
   </header>
 
   <main id="main" tabindex="-1">
-    <!-- Opportunity list views: discover, saved, dismissed -->
+    <!-- Discover and Dismissed share the list layout -->
     <section id="view-list" class="view" aria-labelledby="list-heading">
       <div class="hero">
         <div class="hero-text">
           <p class="eyebrow" id="hero-eyebrow">Discover</p>
           <h1 id="list-heading" tabindex="-1">Opportunities that fit you</h1>
           <p class="hero-sub" id="hero-sub"></p>
+          <ul class="hero-stats" id="hero-stats" aria-label="Fit summary"></ul>
         </div>
         <div class="hero-profile" aria-label="Your current preferences">
+          <p class="hero-student" id="hero-student"></p>
           <ul class="chips" id="profile-chips"></ul>
           <a class="btn btn-secondary" href="#profile">Edit preferences</a>
         </div>
@@ -90,6 +96,7 @@
               <legend>Information</legend>
               <div class="check-list">
                 <label class="check"><input type="checkbox" id="f-hide-ineligible"> Hide eligibility conflicts</label>
+                <label class="check"><input type="checkbox" id="f-hide-schedule"> Hide schedule conflicts</label>
                 <label class="check"><input type="checkbox" id="f-complete"> Only listings with complete details</label>
               </div>
             </fieldset>
@@ -109,6 +116,30 @@
       </div>
     </section>
 
+    <!-- Tracker -->
+    <section id="view-tracker" class="view" aria-labelledby="tracker-heading" hidden>
+      <div class="hero hero-compact">
+        <div class="hero-text">
+          <p class="eyebrow">Tracker</p>
+          <h1 id="tracker-heading" tabindex="-1">Your application tracker</h1>
+          <p class="hero-sub">Move each opportunity from saved to interview. Stages are your own notes and stay in this browser.</p>
+        </div>
+      </div>
+      <div id="tracker-board" class="board"></div>
+    </section>
+
+    <!-- Compare -->
+    <section id="view-compare" class="view" aria-labelledby="compare-heading" hidden>
+      <div class="hero hero-compact">
+        <div class="hero-text">
+          <p class="eyebrow">Compare</p>
+          <h1 id="compare-heading" tabindex="-1">Compare side by side</h1>
+          <p class="hero-sub">Up to four listings, scored against your current preferences. Pay is normalized only where the posting gives enough detail.</p>
+        </div>
+      </div>
+      <div id="compare-body"></div>
+    </section>
+
     <!-- Preferences -->
     <section id="view-profile" class="view" aria-labelledby="profile-heading" hidden>
       <div class="hero hero-compact">
@@ -120,6 +151,12 @@
       </div>
       <div class="profile-layout">
         <form id="profile-form" class="profile-form" novalidate onsubmit="return false">
+          <section class="panel" aria-labelledby="p-scenarios">
+            <h2 id="p-scenarios">Sample students</h2>
+            <p class="hint" id="p-scen-hint">Load a fictional student to see how FitCheck handles different situations. This replaces the preferences below.</p>
+            <div class="scenario-grid" id="scenario-grid" role="group" aria-describedby="p-scen-hint"></div>
+          </section>
+
           <section class="panel" aria-labelledby="p-about">
             <h2 id="p-about">About you</h2>
             <div class="grid-2">
@@ -143,6 +180,11 @@
                   <label class="visually-hidden" for="p-grad-year">Graduation year</label>
                   <select id="p-grad-year"></select>
                 </div>
+              </div>
+              <div class="field field-wide">
+                <label for="p-auth">Work authorization (your own answer)</label>
+                <select id="p-auth" aria-describedby="p-auth-hint"></select>
+                <p class="hint" id="p-auth-hint">FitCheck only compares this with what each posting says. Confirm your own situation with your school.</p>
               </div>
             </div>
           </section>
@@ -187,13 +229,20 @@
           </section>
 
           <section class="panel" aria-labelledby="p-sched">
-            <h2 id="p-sched">Class schedule</h2>
-            <p class="hint" id="p-sched-hint">Tick the times you are in class. Shifts at those times count as conflicts.</p>
+            <h2 id="p-sched">Weekly commitments</h2>
+            <p class="hint" id="p-sched-hint">Tick the times you are in class or already working. Shifts at those times, or right next to them when travel is long, count as conflicts.</p>
             <div class="table-wrap">
               <table class="sched" aria-describedby="p-sched-hint">
-                <caption class="visually-hidden">Weekly class schedule</caption>
+                <caption>Classes</caption>
                 <thead><tr id="sched-head"><td></td></tr></thead>
                 <tbody id="sched-body"></tbody>
+              </table>
+            </div>
+            <div class="table-wrap">
+              <table class="sched sched-job" aria-describedby="p-sched-hint">
+                <caption>Current job</caption>
+                <thead><tr id="job-head"><td></td></tr></thead>
+                <tbody id="job-body"></tbody>
               </table>
             </div>
           </section>
@@ -213,6 +262,12 @@
       </div>
     </section>
   </main>
+
+  <div class="compare-tray" id="compare-tray" hidden>
+    <p id="compare-tray-text"></p>
+    <a class="btn btn-primary btn-sm" href="#compare">Open comparison</a>
+    <button type="button" class="btn btn-ghost btn-sm" id="compare-clear">Clear</button>
+  </div>
 
   <footer class="footer">
     <div class="footer-inner">
@@ -238,10 +293,10 @@
       </button>
     </div>
     <div class="dialog-body">
-      <p>Each listing gets seven checks against your preferences. The score is the share of points earned, out of 100. The same preferences always give the same score.</p>
+      <p>Each listing gets seven scored checks against your preferences, plus a work authorization gate. The score is the share of points earned, out of 100. The same preferences always give the same score.</p>
       <table class="weights">
         <caption class="visually-hidden">Points for each check</caption>
-        <thead><tr><th scope="col">Check</th><th scope="col">Points</th></tr></thead>
+        <thead><tr><th scope="col">Check</th><th scope="col">Kind</th><th scope="col">Points</th></tr></thead>
         <tbody id="weights-body"></tbody>
       </table>
       <ul class="legend">
@@ -250,11 +305,22 @@
         <li><span class="status-dot s-unknown" aria-hidden="true"></span><strong>Not listed:</strong> half points, and flagged so you can ask the employer. Unknown never counts as confirmed.</li>
         <li><span class="status-dot s-conflict" aria-hidden="true"></span><strong>Conflict:</strong> no points.</li>
       </ul>
-      <p>A conflict on degree, major or graduation date means you may not be eligible, so the score is capped at 35 however well the rest fits.</p>
-      <p>Weekly hours and class times are firm limits. Location, pay and career goals are flexible preferences that only lower the score. A listing that can go past your hour limit or overlaps a class gets a schedule conflict warning and is capped at 79, so it is never shown as a Strong fit.</p>
+      <p>A conflict on degree, major, graduation date or work authorization means you may not be eligible, so the score is capped at 35 however well the rest fits. Work authorization earns no points: it only compares your own answer with the posting's own words.</p>
+      <p>Weekly hours and your class and current job times are firm limits. Location, pay and career goals are flexible preferences that only lower the score. A listing that can go past your hour limit, overlaps a class or current job, or leaves too little travel time between them gets a schedule conflict warning and is capped at 79, so it is never shown as a Strong fit.</p>
       <p>A score is a guide to where to spend your time. It does not guarantee an interview or a job.</p>
     </div>
   </dialog>
+
+  <div class="tour" id="tour" role="dialog" aria-modal="false" aria-labelledby="tour-title" hidden>
+    <p class="tour-step" id="tour-step"></p>
+    <h2 class="tour-title" id="tour-title" tabindex="-1"></h2>
+    <p class="tour-text" id="tour-text"></p>
+    <div class="tour-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="tour-back">Back</button>
+      <button type="button" class="btn btn-primary btn-sm" id="tour-next">Next</button>
+      <button type="button" class="btn btn-link btn-sm" id="tour-exit">Exit demo</button>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript><p class="noscript">FitCheck needs JavaScript to calculate fit scores.</p></noscript>

@@ -3,15 +3,18 @@
 Challenge: Build Your Take on a Handshake Feature
 Project: Handshake FitCheck, an independent feature concept (prototype with made-up data)
 Creator: Angela Hudson Nelson, Founder & Creator, DaCameraGirl Studios
+Status: prepared for review. Not submitted.
 
 - **Prototype URL:** https://dacameragirl.github.io/Handshake-FitCheck/
 - **Repository URL:** https://github.com/DaCameraGirl/Handshake-FitCheck
 - **Cover screenshot:** `docs/screenshot-desktop.png`
+- **More screenshots:** `docs/screenshot-tablet.png`, `docs/screenshot-mobile.png`, `docs/screenshot-compare.png`
+- **Demo video:** `docs/fitcheck-demo.mp4` (the guided demo, about one minute, no audio)
 
 ## Submission description
 
-Handshake FitCheck tells students, before they apply, how well an opportunity fits their degree, graduation date, class schedule, location, pay and career goals.
+Handshake FitCheck tells a student, before they apply, whether an opportunity actually fits their life: degree, graduation date, class times, a current job, travel between them, work authorization, pay and career goals.
 
-I chose this problem because students spend hours reading long postings only to find a deal breaker at the end, and a detail the employer left out is easy to mistake for a green light.
+I chose this problem because students spend hours reading postings only to find a deal breaker at the end, and a detail the employer left out is easy to mistake for a green light. Working students, part time students, graduate and doctoral students and students who need sponsorship pay the highest price, because generic recommendations know the least about their limits.
 
-FitCheck scores every listing out of 100 with seven plain language checks and explains each one. Eligibility conflicts are flagged and cap the score, listings that go past the student's firm weekly hours or class times get a schedule conflict warning and are never shown as a Strong fit, missing employer details are marked "Not listed" instead of assumed, and no score is presented as a promise of a job. Scores recalculate instantly as students edit their preferences, and they can search, filter, sort, save and dismiss opportunities. All data is fictional and stays in the browser.
+FitCheck goes beyond a recommendation feed. Every listing gets a score out of 100 with seven weighted checks and a work authorization gate, and every point is explained. Hard limits are kept apart from flexible preferences: an eligibility or authorization conflict caps the score at 35, and any clash with weekly hours, classes, a current job or travel time caps it at 79, so it is never shown as a Strong fit. A weekly grid shows exactly where a schedule clashes. Missing employer details are marked "Not listed" instead of assumed, and FitCheck drafts the questions to ask the recruiter. A What if simulation tests changes instantly without saving them, a side by side view compares up to four listings with normalized pay, and a readiness report and tracker carry each listing from Saved to Interview. Six fictional sample students and a guided demo show the same transparent rules working for very different situations. All data is fictional and stays in the browser.

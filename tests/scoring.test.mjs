@@ -192,7 +192,7 @@ test('search, filters and sorting', () => {
   const byNew = selectOpportunities(OPPORTUNITIES, s, DEFAULT_FILTERS, 'newest').map((o) => o.posted);
   assert.deepEqual(byNew, [...byNew].sort().reverse());
   const byPay = selectOpportunities(OPPORTUNITIES, s, DEFAULT_FILTERS, 'pay');
-  assert.equal(byPay[0].id, 'qsc-fin-analyst');
+  assert.equal(byPay[0].id, 'bwa-quant-intern');
   assert.equal(byPay.at(-1).pay, null, 'unlisted pay sorts last');
 });
 
@@ -200,12 +200,14 @@ test('storage round trip and repair of bad values', () => {
   const mem = new Map();
   const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const s = loadState(storage);
-  s.saved.push('lra-data-intern');
+  s.tracker['lra-data-intern'] = 'applied';
   s.dismissed.push('sbm-marketing');
+  s.compare.push('lra-data-intern', 'kae-test-intern');
   s.profile.minHourly = 25;
   assert.equal(saveState(s, storage), true);
   const again = loadState(storage);
-  assert.deepEqual(again.saved, ['lra-data-intern']);
+  assert.deepEqual(again.tracker, { 'lra-data-intern': 'applied' });
+  assert.deepEqual(again.compare, ['lra-data-intern', 'kae-test-intern']);
   assert.deepEqual(again.dismissed, ['sbm-marketing']);
   assert.equal(again.profile.minHourly, 25);
   mem.set(STORAGE_KEY, '{not json');

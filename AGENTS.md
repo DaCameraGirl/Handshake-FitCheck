@@ -11,8 +11,8 @@ Handshake FitCheck: a static, single feature prototype (student job compatibilit
 1. Keep it one focused feature. Do not add accounts, backends, real employer integrations, analytics or a general job board.
 2. All data stays fictional. Never add real student, employer or recruiter information, and never scrape Handshake.
 3. Keep the "Prototype with made-up data" notice, the independent concept statement and the creator attribution visible.
-4. Scoring must stay deterministic and explainable. Unknown employer information must never be shown as confirmed, and no copy may imply that a score guarantees employment.
-5. No build step and no runtime dependencies. Plain HTML, CSS and ES modules served from GitHub Pages.
+4. Scoring must stay deterministic and explainable. Firm limits (eligibility, authorization, weekly hours, class, job and travel conflicts) keep their caps. Unknown employer information must never be shown as confirmed, and no copy may imply that a score guarantees employment.
+5. No build step and no runtime dependencies. Plain HTML, CSS and ES modules served from GitHub Pages. Keep module filenames in `src/` flat and lowercase so the deploy cache busting covers them.
 6. Before pushing: `npm run lint`, `npm test` and `npm run test:e2e` must pass. Do not skip or weaken tests to get green.
 7. Work is complete only when it is reviewed, merged into `main`, CI is green and the GitHub Pages deploy plus the live verification job pass. Never leave finished work stranded on a branch or draft PR.
 8. Check `PROJECT_STATUS.md` before starting, update it when you finish, and do not overwrite another agent's in-progress work.
