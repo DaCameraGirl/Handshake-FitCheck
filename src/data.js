@@ -66,7 +66,7 @@ export const OPPORTUNITIES = [
     degree: { levels: ['Bachelor', 'Master'], majors: ['Computer Science', 'Statistics', 'Mathematics', 'Data Science'], majorsRequired: false },
     grad: { from: '2027-01', to: '2028-06' }, start: '2027-02', deadline: '2027-01-24', posted: '2026-12-18',
     fields: ['Data & Analytics'], recruiter: 'Priya Okafor',
-    summary: 'Build weekly dashboards for a regional logistics client and clean shipment data with SQL and Python. Two in-office mornings each week.',
+    summary: 'Build weekly dashboards for a regional logistics client and clean shipment data with SQL and Python. Two office mornings each week.',
   },
   {
     id: 'bps-swe-intern', title: 'Software Engineering Intern', employer: 'Brightpine Software', type: 'internship',

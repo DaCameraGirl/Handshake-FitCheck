@@ -4,7 +4,7 @@ import {
 } from './data.js';
 import {
   scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_CAP,
-  describePay, describeHours, formatMonth,
+  describePay, describeHours, formatMonth, degreeName,
 } from './scoring.js';
 import { loadState, saveState, sanitizeProfile, defaultState } from './store.js';
 
@@ -198,7 +198,7 @@ function detailHtml(o, idPrefix) {
       </section>` : '';
   const fact = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
   const degree = o.degree
-    ? `${o.degree.levels.map((l) => `${l}'s`).join(', ')}; ${o.degree.majors === 'any' ? 'any major' : `${o.degree.majorsRequired ? 'requires' : 'prefers'} ${o.degree.majors.join(', ')}`}`
+    ? `${o.degree.levels.map(degreeName).join(' or ')}. ${o.degree.majors === 'any' ? 'Any major' : `${o.degree.majorsRequired ? 'Requires' : 'Prefers'} ${o.degree.majors.join(', ')}`}`
     : 'Not listed';
   const sched = !o.schedule ? 'Not listed' : o.schedule.flexible ? 'Flexible' : o.schedule.shifts.map((s) => { const [d, b] = s.split('-'); return `${d} ${b}`; }).join(', ');
   return `<article class="detail">
@@ -244,7 +244,7 @@ function detailHtml(o, idPrefix) {
 function renderChips() {
   const p = state.profile;
   const chips = [
-    `${p.degreeLevel}'s, ${p.major}`,
+    `${degreeName(p.degreeLevel)}, ${p.major}`,
     `Graduating ${formatMonth(p.gradMonth)}`,
     p.workModes.length ? p.workModes.map(modeLabel).join(', ') : 'No work modes picked',
     p.willingToRelocate ? `${p.city}, open to moving` : p.city,
@@ -403,7 +403,7 @@ function opt(value, label, selected) {
   return `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 }
 function buildProfileForm() {
-  $('#p-degree').innerHTML = DEGREE_LEVELS.map((d) => opt(d, `${d}'s`)).join('');
+  $('#p-degree').innerHTML = DEGREE_LEVELS.map((d) => opt(d, degreeName(d))).join('');
   $('#p-major').innerHTML = MAJORS.map((m) => opt(m, m)).join('');
   $('#p-grad-month').innerHTML = MONTH_NAMES.map((m, i) => opt(String(i + 1).padStart(2, '0'), m)).join('');
   $('#p-grad-year').innerHTML = [2026, 2027, 2028, 2029, 2030].map((y) => opt(y, y)).join('');
