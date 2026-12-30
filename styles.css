@@ -652,7 +652,7 @@ body.touring dialog[open] { position: fixed; inset: 0; margin: auto; z-index: 30
 [data-theme="dark"] .toast-undo { color: #0d1117; border-color: #59616d; }
 [data-theme="dark"] .tour { background: #121820; }
 [data-theme="dark"] .compare-tray, [data-theme="dark"] .bulk-bar { background: #1f2833; border-color: #36424f; }
-[data-theme="dark"] .tag-best { color: #0d1117; }
+[data-theme="dark"] .tag-best, [data-theme="dark"] .proto-banner strong, [data-theme="dark"] .side-actions .btn-primary, [data-theme="dark"] .tour .btn-primary, [data-theme="dark"] .compare-tray .btn-primary { color: #0d1117; }
 [data-theme="dark"] .sched-cell input:checked + span { background: #e8ecf1; border-color: #e8ecf1; }
 [data-theme="dark"] .sched-cell input:checked + span::after { color: #0d1117; }
 [data-theme="dark"] .sched-job .sched-cell input:checked + span { background: var(--teal); border-color: var(--teal); }
