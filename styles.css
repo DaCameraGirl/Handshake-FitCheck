@@ -129,7 +129,7 @@ kbd { font: 600 .72rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 .page-title { min-width: 0; }
 .crumbs, .eyebrow { font-size: .76rem; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: .08em; }
 .page-head h1 { font-size: 1.55rem; font-weight: 700; margin: 2px 0 4px; }
-.page-head h1:focus { outline: none; }
+.page-head h1:focus, .page-head h1:focus-visible { outline: none; box-shadow: none; }
 .hero-sub { color: var(--muted); max-width: 760px; font-size: .95rem; }
 .page-actions { display: flex; gap: 8px; }
 .kpis { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
@@ -252,7 +252,7 @@ legend { font-weight: 700; margin-bottom: 8px; font-size: .95rem; padding: 0; }
 .detail h2 { font-size: 1.4rem; }
 .detail h2:focus { outline: none; }
 .detail-emp { color: var(--muted); margin-top: -8px; }
-.detail-score { display: flex; gap: 16px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.detail-score { display: flex; gap: 16px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .detail-score > div:last-child { flex: 1; min-width: 0; }
 .detail-band { font-weight: 800; font-size: 1.1rem; }
 .confirm-bar { height: 8px; background: #e4e7e2; border-radius: 99px; margin: 8px 0 4px; overflow: hidden; width: 100%; min-width: 140px; }
@@ -590,7 +590,7 @@ body.touring dialog[open] { position: fixed; inset: 0; margin: auto; z-index: 30
 .sc-grid span { position: absolute; left: -30px; top: -9px; font-size: .74rem; color: var(--soft); font-variant-numeric: tabular-nums; }
 .sc-grid-strong { border-top: 1px solid var(--strong); }
 .sc-min { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--ink); opacity: .55; }
-.sc-pt { position: absolute; transform: translate(-50%, 50%); width: 30px; height: 22px; border-radius: 4px; border: 1px solid var(--c); background: var(--tint); color: var(--c); font: 700 .72rem/1 inherit; font-variant-numeric: tabular-nums; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.sc-pt { position: absolute; transform: translate(calc(-50% + var(--dx, 0px)), calc(50% + var(--dy, 0px))); width: 30px; height: 22px; border-radius: 4px; border: 1px solid var(--c); background: var(--tint); color: var(--c); font: 700 .72rem/1 inherit; font-variant-numeric: tabular-nums; cursor: pointer; display: grid; place-items: center; padding: 0; }
 .sc-pt:hover { background: var(--c); color: #fff; z-index: 2; }
 .sc-x { position: relative; height: 20px; margin-top: 4px; }
 .sc-x span { position: absolute; transform: translateX(-50%); font-size: .74rem; color: var(--soft); font-variant-numeric: tabular-nums; }
