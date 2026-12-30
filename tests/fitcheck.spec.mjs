@@ -672,3 +672,40 @@ test('each row shows a score breakdown, normalized pay and days to the deadline'
   await expect(page.locator('#hero-student')).toContainText('Mateo Alvarez');
   await expect(page.locator('#cards > li').first()).toHaveAttribute('data-id', 'iwi-phd-fellow');
 });
+
+test('every part of a listing row responds: row body, title, save, compare and dismiss', async ({ page }) => {
+  const root = () => (isNarrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane'));
+  for (const target of ['.card-why', '.meta', '.card-score', '.card-pay', '.card-due']) {
+    const el = card(page, 'kae-test-intern').locator(target);
+    if (!(await el.isVisible())) continue;
+    await el.click();
+    await expect(root().locator('.detail h2')).toHaveText('Software Test Intern');
+    await closeDetails(page);
+  }
+  await card(page, 'kae-test-intern').locator('[data-open]').click();
+  await expect(root().locator('.detail h2')).toHaveText('Software Test Intern');
+  await closeDetails(page);
+  await card(page, 'kae-test-intern').getByRole('button', { name: /^Save/ }).click();
+  await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
+  await card(page, 'kae-test-intern').getByRole('button', { name: /^Compare/ }).click();
+  await expect(page.locator('[data-count="compare"]')).toHaveText('1');
+  await card(page, 'kae-test-intern').getByRole('button', { name: /^Dismiss/ }).click();
+  await expect(card(page, 'kae-test-intern')).toHaveCount(0);
+});
+
+test('column headers sort the list and show which sort is active', async ({ page }) => {
+  test.skip(isNarrow(page), 'column headers show on wide screens, the Sort menu covers smaller ones');
+  const head = page.getByRole('group', { name: 'Sort the list by column' });
+  await expect(head.getByRole('button', { name: 'Fit' })).toHaveAttribute('aria-pressed', 'true');
+  await head.getByRole('button', { name: 'Deadline' }).click();
+  await expect(page.getByLabel('Sort by')).toHaveValue('deadline');
+  await expect(head.getByRole('button', { name: 'Deadline' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#cards > li').first()).toHaveAttribute('data-id', 'sli-it-support');
+  await head.getByRole('button', { name: 'Pay' }).click();
+  await expect(page.locator('#cards > li').first()).toHaveAttribute('data-id', 'bwa-quant-intern');
+  await head.getByRole('button', { name: 'Opportunity' }).click();
+  const titles = await page.locator('#cards .card-title').allTextContents();
+  expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+  await head.getByRole('button', { name: 'Fit' }).click();
+  await expect(page.locator('#cards > li').first()).toHaveAttribute('data-id', 'lra-data-intern');
+});

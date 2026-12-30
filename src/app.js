@@ -279,6 +279,7 @@ function renderList({ keepFocus = false } = {}) {
     empty.innerHTML = '';
   }
   const word = view === 'discover' ? 'opportunit' : 'dismissed opportunit';
+  $$('[data-sort-col]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sortCol === state.sort)));
   $('#result-count').textContent = `Showing ${list.length} of ${base.length} ${word}${base.length === 1 ? 'y' : 'ies'}, sorted by ${SORTS[state.sort].label.toLowerCase()}.`;
 
   if (!list.some((o) => o.id === selectedId)) selectedId = narrow.matches ? null : list[0]?.id || null;
@@ -1003,8 +1004,18 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- Events ---------- */
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('button, a');
-  if (!t) return;
+  const t = e.target.closest('button, a, input, label, select, summary');
+  // A click anywhere on a listing row that is not one of its controls opens the listing.
+  if (!t) {
+    const row = e.target.closest('#cards > li');
+    if (row && !window.getSelection()?.toString()) {
+      const btn = row.querySelector('[data-open]');
+      openDetail(row.dataset.id, btn, detailTab);
+      if (!narrow.matches) btn.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (t.dataset.sortCol) { state.sort = t.dataset.sortCol; $('#sort').value = state.sort; persist(); render(); toast(`Sorted by ${SORTS[state.sort].label.toLowerCase()}.`); return; }
   if (t.dataset.open) openDetail(t.dataset.open, t, t.dataset.openTab || (view === 'tracker' ? 'readiness' : detailTab));
   else if (t.dataset.tab) selectTab(t.dataset.tab);
   else if (t.dataset.save) toggleSave(t.dataset.save);
