@@ -16,3 +16,11 @@ Handshake FitCheck: a static, single feature prototype (student job compatibilit
 6. Before pushing: `npm run lint`, `npm test` and `npm run test:e2e` must pass. Do not skip or weaken tests to get green.
 7. Work is complete only when it is reviewed, merged into `main`, CI is green and the GitHub Pages deploy plus the live verification job pass. Never leave finished work stranded on a branch or draft PR.
 8. Check `PROJECT_STATUS.md` before starting, update it when you finish, and do not overwrite another agent's in-progress work.
+
+## Architecture and data (final, Dec 30 2026)
+
+- `scripts/fetch-listings.mjs` runs only in GitHub Actions (each release of `main` and daily at 11:00 UTC). It reads the published `src/live.js` first with `--previous`, keeps a board's last verified postings when that board is down, treats a posting as closed only when its own board was read without it, keeps open postings in the list, merges duplicate roles (`alsoAt`, `aliases`) and writes `src/live.js`.
+- `src/data.js` picks real postings or the 21 fictional demo listings (`?data=demo`, used by tests, screenshots and the guided demo). Real and demo state use separate localStorage keys.
+- Never invent a fact for a real posting. Unstated fields stay null and read Not listed. Missing information is never a conflict.
+- Tests: `tests/fitcheck.spec.mjs` (demo listings), `tests/live.spec.mjs` (real posting mode with `tests/fixtures/live-sample.js`, plus `@real` on fetched data). `scripts/capture.mjs` records the screenshots, the guided demo and the real postings walkthrough.
+
