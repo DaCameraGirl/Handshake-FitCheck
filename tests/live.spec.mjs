@@ -157,6 +157,16 @@ test('a tracked posting that closes stays named in the tracker until removed', a
   await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
 });
 
+test('a saved posting that merged into the same role elsewhere stays saved', async ({ page }) => {
+  await useFixture(page);
+  await page.goto('./?data=live#discover');
+  await page.evaluate(() => localStorage.setItem('fitcheck:live:v1', JSON.stringify({ tracker: { 'gh-sample-1b': 'researching' } })));
+  await page.goto('./?data=live#tracker');
+  await page.reload();
+  await expect(page.locator('#stage-researching')).toContainText('Software Engineering Intern, Summer 2027');
+  await expect(page.locator('.closed-list')).toHaveCount(0);
+});
+
 test('switching between real postings and demo listings keeps each one separate', async ({ page }) => {
   await openLive(page);
   await page.locator('#cards [data-save]').first().click();

@@ -339,7 +339,11 @@ for (const o of all) {
   const key = `${o.employer}|${o.title.toLowerCase().replace(/\s+/g, ' ').trim()}`;
   const first = byRole.get(key);
   if (!first) byRole.set(key, { ...o, alsoAt: [] });
-  else if (first.alsoAt.length < 5) first.alsoAt.push({ location: o.location, url: o.url });
+  else {
+    if (first.alsoAt.length < 5) first.alsoAt.push({ location: o.location, url: o.url });
+    // Saved items keep pointing at the merged role.
+    (first.aliases ||= []).push(o.id);
+  }
 }
 const roles = [...byRole.values()];
 const duplicates = all.length - roles.length;
@@ -354,7 +358,8 @@ for (const o of roles) {
 }
 // A board that could not be reached keeps its last verified postings, marked as carried over.
 const carried = previous.filter((o) => failedBoards.has(boardOf(o)) && !picked.some((p) => p.id === o.id)).map((o) => ({ ...o, carried: true }));
-const closed = previous.filter((o) => !failedBoards.has(boardOf(o)) && !picked.some((p) => p.id === o.id) && !carried.some((c) => c.id === o.id));
+const merged = new Set(picked.flatMap((p) => p.aliases || []));
+const closed = previous.filter((o) => !failedBoards.has(boardOf(o)) && !picked.some((p) => p.id === o.id) && !carried.some((c) => c.id === o.id) && !merged.has(o.id));
 console.log(`Duplicates merged: ${duplicates}. Carried over from unreachable boards: ${carried.length}. Closed since the last run: ${closed.length}.`);
 picked.push(...carried);
 

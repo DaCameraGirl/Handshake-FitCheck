@@ -27,7 +27,7 @@ export const LIVE_LISTINGS = [
     grad: { from: '2027-01', to: '2028-12' }, gradStated: 'graduating between December 2027 and June 2028', workAuth: null,
     posted: '2026-12-10', fields: ['Software Engineering'], team: 'Engineering', summary: 'Build product features with a mentor.',
     url: 'https://example.com/jobs/1', source: 'Sample Co careers on Greenhouse', sourceBoard: 'Greenhouse',
-    alsoAt: [{ location: 'New York, NY', url: 'https://example.com/jobs/1b' }],
+    alsoAt: [{ location: 'New York, NY', url: 'https://example.com/jobs/1b' }], aliases: ['gh-sample-1b'],
   },
   {
     ...base, id: 'lv-sample-2', title: 'Data Analyst, New Grad', employer: 'Sample Labs', type: 'entry',
