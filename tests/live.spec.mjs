@@ -34,17 +34,17 @@ test('real posting mode says where listings come from and when they were verifie
   await openLive(page);
   await expect(page.locator('#proto-text')).toContainText('Real postings, sample students');
   await expect(page.locator('#proto-text')).toContainText('not affiliated with or endorsed by Handshake');
-  await expect(page.locator('#statusbar')).toContainText('3 real postings from 3 employer job boards');
+  await expect(page.locator('#statusbar')).toContainText('4 real postings from 3 employer job boards');
   await expect(page.locator('#statusbar')).toContainText('Last verified');
-  await expect(page.locator('#cards > li')).toHaveCount(3);
+  await expect(page.locator('#cards > li')).toHaveCount(4);
 });
 
 test('every real posting links straight to its own application page in a new tab', async ({ page }) => {
   await openLive(page);
   const links = page.locator('#cards a.apply-link');
-  await expect(links).toHaveCount(3);
+  await expect(links).toHaveCount(4);
   for (const a of await links.all()) {
-    await expect(a).toHaveAttribute('href', /^https:\/\/example\.com\/jobs\/\d$/);
+    await expect(a).toHaveAttribute('href', /^https:\/\/example\.com\/(jobs\/\d|fellowship)$/);
     await expect(a).toHaveAttribute('target', '_blank');
     await expect(a).toHaveAttribute('rel', /noopener/);
     await expect(a).toHaveAccessibleName(/^Apply on .+ site for .+, opens in a new tab$/);
@@ -71,6 +71,22 @@ test('details the posting leaves out read Not listed, never a guess', async ({ p
   await expect(d).not.toContainText('Recruiter:');
 });
 
+test('the Handshake AI Fellowship shows what its public pages state and nothing more', async ({ page }) => {
+  await openLive(page);
+  const row = page.locator('#cards > li[data-id="hai-fellowship"]');
+  await expect(row.locator('.card-emp')).toContainText('Contract work');
+  await expect(row.locator('.m-place')).toHaveText('Remote');
+  await expect(row.locator('.m-pay')).toHaveText('Up to $125 an hour, varies');
+  await expect(row.locator('.m-due')).toHaveText('Deadline not listed');
+  await row.locator('[data-open]').click();
+  const d = narrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
+  const facts = d.locator('dl.facts');
+  await expect(facts).toContainText('from up to $17 an hour to up to $125 an hour');
+  await expect(facts).toContainText('STEM OPT is not supported');
+  await expect(d.locator('.checks')).toContainText('The program page lists pay by project');
+  await expect(d.locator('.checks')).toContainText('Class schedule');
+});
+
 test('a stated sponsorship limit is a confirmed conflict, while silence is only a question', async ({ page }) => {
   await openLive(page);
   await page.getByRole('combobox', { name: 'Sample student' }).selectOption('international');
@@ -89,6 +105,7 @@ test('a tracked posting that closes stays named in the tracker until removed', a
     compare: ['gh-closed-9'],
   })));
   await page.goto('./?data=live#tracker');
+  await page.reload();
   const closed = page.locator('.closed-list');
   await expect(closed).toContainText('No longer posted');
   await expect(closed).toContainText('Robotics Intern at Closed Co. Was in Applied.');
@@ -107,7 +124,7 @@ test('switching between real postings and demo listings keeps each one separate'
   await expect(page.locator('#cards > li')).toHaveCount(21);
   await expect(page.locator('[data-count="tracker"]')).toHaveText('0');
   await page.locator('#data-toggle').evaluate((b) => b.click());
-  await expect(page.locator('#cards > li')).toHaveCount(3);
+  await expect(page.locator('#cards > li')).toHaveCount(4);
   await expect(page.locator('[data-count="tracker"]')).toHaveText('1');
 });
 

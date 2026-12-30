@@ -227,6 +227,12 @@ export function checkGoals(p, o) {
   return check('goals', 'conflict', `Focused on ${listJoin(o.fields)}, which is not one of your career goals.`);
 }
 
+const UNKNOWN_TAIL = {
+  pay: 'It does not give one rate for this role, so FitCheck cannot compare it with your minimum.',
+  degree: 'It does not set one requirement, so confirm it for the project you are offered.',
+  authorization: 'Confirm your situation with the employer before you apply.',
+  hours: 'It does not give a number of hours a week.',
+};
 const CHECKS = [checkDegree, checkGraduation, checkLocation, checkPay, checkHours, checkSchedule, checkGoals];
 
 export function bandFor(score) {
@@ -235,8 +241,11 @@ export function bandFor(score) {
 
 /** Full, explainable fit result for one listing. */
 export function scoreOpportunity(profile, opp) {
-  const checks = CHECKS.map((fn) => fn(profile, opp));
-  const gates = [checkAuthorization(profile, opp)];
+  // A posting can state a fact in words that varies by project (pay "up to" a rate, several degree levels).
+  // That stays unknown for scoring, but the reason quotes what the posting does say.
+  const noted = (c) => (c.status === 'unknown' && opp.notes?.[c.key] ? { ...c, varies: true, detail: `${opp.notes[c.key]} ${UNKNOWN_TAIL[c.key] || ''}`.trim() } : c);
+  const checks = CHECKS.map((fn) => noted(fn(profile, opp)));
+  const gates = [noted(checkAuthorization(profile, opp))];
   const raw = Math.round(checks.reduce((sum, c) => sum + c.weight * CREDIT[c.status], 0));
   const eligibilityConflicts = [...gates, ...checks].filter((c) => c.eligibility && c.status === 'conflict');
   // Any firm availability check that is not fully met (conflict, or a range that can go past the limit).

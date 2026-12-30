@@ -7,6 +7,20 @@ const base = {
 };
 export const LIVE_LISTINGS = [
   {
+    ...base, id: 'hai-fellowship', curated: true, title: 'Handshake AI Fellowship', employer: 'Handshake AI', type: 'contract',
+    workMode: 'remote', city: null, location: 'Remote. Open to people based in the U.S. and other listed countries',
+    pay: null, payShort: 'Up to $125', payShortUnit: 'an hour, varies', hours: null, schedule: { flexible: true },
+    degree: null, grad: null, workAuth: null,
+    notes: {
+      pay: 'The program page lists pay by project, from up to $17 an hour to up to $125 an hour.',
+      degree: 'The program page says degree levels vary by project, from Associate\'s to postdoctoral.',
+      authorization: 'In the U.S. you need valid work authorization that Handshake can support. STEM OPT is not supported.',
+      hours: 'The program page describes remote, part time work you can do anytime.',
+    },
+    posted: null, fields: ['AI & ML', 'Research'], team: 'Fellowship program',
+    summary: 'Paid, remote AI training work.', url: 'https://example.com/fellowship', source: 'Program page and Help Center', sourceBoard: 'Handshake public pages',
+  },
+  {
     ...base, id: 'gh-sample-1', title: 'Software Engineering Intern, Summer 2027', employer: 'Sample Co', type: 'internship',
     workMode: null, city: 'San Francisco, CA', location: 'San Francisco, CA', pay: { type: 'hourly', min: 50, max: 60 }, hours: null,
     degree: { levels: ['Bachelor', 'Master'], majors: ['Computer Science'], majorsRequired: false },

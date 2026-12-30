@@ -99,6 +99,9 @@ export function postingEvidence(o) {
   if (o.workAuth) out.push({ topic: 'Work authorization', text: POSTING_AUTH[o.workAuth] });
   if (o.workMode) out.push({ topic: 'Work mode', text: o.workMode === 'remote' ? 'Remote' : `${o.workMode === 'hybrid' ? 'Hybrid' : 'On site'} in ${o.city || 'a city the posting does not name'}${o.onsiteDays ? `, in person on ${o.onsiteDays.map((d) => DAY_NAMES[d]).join(' and ')}` : ''}` });
   if (o.pay) out.push({ topic: 'Pay', text: describePay(o.pay) });
+  for (const [k, topic] of [['pay', 'Pay'], ['degree', 'Degree'], ['authorization', 'Work authorization'], ['hours', 'Hours']]) {
+    if (o.notes?.[k] && !out.some((e) => e.topic === topic)) out.push({ topic, text: o.notes[k] });
+  }
   if (o.hours) out.push({ topic: 'Hours', text: describeHours(o.hours) });
   if (o.schedule) out.push({ topic: 'Schedule', text: o.schedule.flexible ? 'Flexible, set by the student' : o.schedule.shifts.map((s) => s.replace('-', ' ')).join(', ') });
   if (o.real && !o.workMode && o.location) out.push({ topic: 'Location', text: `${o.location}. Work mode not listed` });
@@ -112,7 +115,7 @@ export function postingEvidence(o) {
 /** Normalizes pay to hourly, weekly and yearly figures, and says which assumption each uses. */
 export function compensation(opp) {
   const r = hourlyRange(opp.pay);
-  if (!opp.pay) return { status: 'unknown', note: 'The posting does not list pay, so FitCheck cannot compare it.' };
+  if (!opp.pay) return { status: 'unknown', note: opp.notes?.pay ? `${opp.notes.pay} There is no single rate for this role, so FitCheck cannot normalize it.` : 'The posting does not list pay, so FitCheck cannot compare it.' };
   if (opp.pay.type === 'unpaid') return { status: 'unpaid', hourly: { min: 0, max: 0 }, note: 'Unpaid. There is nothing to normalize.' };
   const out = { status: 'known', hourly: r, listed: describePay(opp.pay), assumptions: [] };
   if (opp.pay.type === 'annual') out.assumptions.push(`Hourly figure converts the listed salary at ${HOURS_PER_YEAR.toLocaleString('en-US')} hours a year.`);

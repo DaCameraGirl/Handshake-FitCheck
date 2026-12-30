@@ -773,7 +773,7 @@ test('compact rows and the dark theme persist after reload', async ({ page }) =>
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
   if (!isMobile(page)) await expect(page.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#statusbar')).toContainText('21 fictional listings');
+  await expect(page.locator('#statusbar')).toContainText('21 fictional demo listings');
 });
 
 test('the dark theme passes accessibility checks on every screen', async ({ page }) => {

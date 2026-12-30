@@ -60,6 +60,8 @@ function pickMode() {
 export const LIVE_AVAILABLE = LIVE_LISTINGS.length > 0;
 export const DATA_MODE = pickMode();
 export const IS_LIVE = DATA_MODE === 'live';
+// Real postings include paid contract programs such as the Handshake AI Fellowship.
+if (IS_LIVE) OPPORTUNITY_TYPES.push({ id: 'contract', label: 'Contract work' });
 export { LIVE_META };
 const todayIso = () => new Date().toISOString().slice(0, 10);
 // Demo listings use a fixed date so countdowns are the same for every visitor. Real ones use today.

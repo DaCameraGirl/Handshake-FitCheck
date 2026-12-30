@@ -204,7 +204,8 @@ function cardHtml(o) {
   const name = `${esc(o.title)} at ${esc(o.employer)}`;
   const pay = compensation(o);
   const days = daysUntil(o.deadline);
-  const payCell = pay.status === 'unknown' ? '<strong>Not listed</strong><span>pay</span>'
+  const payCell = o.payShort ? `<strong>${esc(o.payShort)}</strong><span>${esc(o.payShortUnit || 'per hour')}</span>`
+    : pay.status === 'unknown' ? '<strong>Not listed</strong><span>pay</span>'
     : pay.status === 'unpaid' ? '<strong>Unpaid</strong><span>no pay</span>'
       : `<strong>${esc(pay.text.hourly)}</strong><span>per hour${o.pay.type === 'annual' ? ', from salary' : ''}</span>`;
   const dueCell = days === null ? '<strong>Not listed</strong><span>deadline</span>'
@@ -220,7 +221,7 @@ function cardHtml(o) {
       <p class="card-emp">${esc(o.employer)} <span aria-hidden="true">·</span> ${typeLabel(o.type)}</p>
       <ul class="meta">
         <li class="m-place">${esc(placeText(o))}</li>
-        <li class="m-pay">${esc(describePay(o.pay))}</li>
+        <li class="m-pay">${esc(o.notes?.pay && !o.pay ? o.payShort ? `${o.payShort} ${o.payShortUnit || ''}`.trim() : 'Varies' : describePay(o.pay))}</li>
         <li class="m-hours">${esc(describeHours(o.hours))}</li>
         <li class="m-due">${o.deadline ? `Apply by ${formatDay(o.deadline)}` : 'Deadline not listed'}</li>
       </ul>
