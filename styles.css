@@ -181,7 +181,14 @@ legend { font-weight: 700; margin-bottom: 8px; font-size: .95rem; padding: 0; }
 
 /* Listing rows */
 .list-head { display: grid; grid-template-columns: 112px minmax(0, 1fr) 104px 84px 86px; gap: 14px; padding: 6px 14px; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--soft); font-weight: 700; border: 1px solid var(--line); border-bottom: 0; background: var(--panel); border-radius: var(--radius) var(--radius) 0 0; }
-.list-head span:nth-child(3), .list-head span:nth-child(5) { display: none; }
+.list-head button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; border-radius: 3px; justify-self: start; }
+.list-head button::after { content: "↕"; opacity: .45; font-size: .85em; }
+.list-head button[aria-pressed="true"] { color: var(--ink); }
+.list-head button[aria-pressed="true"]::after { content: "↓"; opacity: 1; }
+.list-head button:hover { color: var(--ink); text-decoration: underline; }
+.list-head button:focus-visible { box-shadow: var(--focus); }
+.card { cursor: pointer; }
+.card :is(button, a, input, label) { cursor: pointer; }
 .cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface); overflow: hidden; }
 .card { display: grid; grid-template-columns: 112px minmax(0, 1fr) 104px 84px 86px; gap: 14px; padding: 14px; border-top: 1px solid var(--line); position: relative; align-items: start; }
 .card:first-child { border-top: 0; }
@@ -544,7 +551,7 @@ body.touring dialog[open] { position: fixed; inset: 0; margin: auto; z-index: 30
 /* Below 1280: one column less in each row */
 @media (max-width: 1279px) {
   .list-head, .card { grid-template-columns: 104px minmax(0, 1fr) 100px 84px; }
-  .list-head span:nth-child(4), .card-due { display: none; }
+  .list-head button:nth-child(4), .card-due { display: none; }
   .meta .m-due { display: list-item; list-style: none; }
   .board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

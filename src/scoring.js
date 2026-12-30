@@ -283,6 +283,7 @@ export const SORTS = {
   fit: { label: 'Best fit', cmp: (a, b, s) => s.get(b.id).score - s.get(a.id).score || a.title.localeCompare(b.title) },
   pay: { label: 'Highest pay', cmp: (a, b, s) => payKey(b) - payKey(a) || s.get(b.id).score - s.get(a.id).score },
   deadline: { label: 'Deadline soonest', cmp: (a, b) => a.deadline.localeCompare(b.deadline) || a.title.localeCompare(b.title) },
+  title: { label: 'Title A to Z', cmp: (a, b) => a.title.localeCompare(b.title) },
   newest: { label: 'Newest posted', cmp: (a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title) },
 };
 

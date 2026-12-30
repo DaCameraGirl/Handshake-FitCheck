@@ -116,7 +116,13 @@
         <div class="results">
           <h2 class="visually-hidden">Results</h2>
           <p class="result-count" id="result-count" role="status" aria-live="polite"></p>
-          <div class="list-head" aria-hidden="true"><span>Fit</span><span>Opportunity</span><span>Location</span><span>Pay</span><span>Hours</span><span>Deadline</span><span></span></div>
+          <div class="list-head" role="group" aria-label="Sort the list by column">
+            <button type="button" data-sort-col="fit">Fit</button>
+            <button type="button" data-sort-col="title">Opportunity</button>
+            <button type="button" data-sort-col="pay">Pay</button>
+            <button type="button" data-sort-col="deadline">Deadline</button>
+            <span></span>
+          </div>
           <ul class="cards" id="cards" aria-label="Opportunities"></ul>
           <div class="empty" id="empty" hidden></div>
         </div>
