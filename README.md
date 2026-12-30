@@ -1,10 +1,10 @@
 # Handshake FitCheck
 
-**Prototype with made-up data.** Handshake FitCheck is an independent feature concept, created for the "Build Your Take on a Handshake Feature" challenge. It is not a Handshake product and is not affiliated with or endorsed by Handshake. Every student, employer, recruiter and listing in it is fictional.
+**Real postings, sample students.** Handshake FitCheck is an independent feature concept, created for the "Build Your Take on a Handshake Feature" challenge. It is not a Handshake product and is not affiliated with or endorsed by Handshake. It scores real, currently open early career postings from employers' own public job boards, plus the Handshake AI Fellowship from Handshake's public pages, against six fictional sample students. Each listing links to its own application page and shows its source and when it was last verified.
 
 - **Live prototype:** https://dacameragirl.github.io/Handshake-FitCheck/
 - **Creator:** Angela Hudson Nelson, Founder & Creator, DaCameraGirl Studios
-- **Guided demo:** select **Guided demo** in the top bar for a ten step walk from discovery to an informed application decision.
+- **Guided demo:** select **Guided demo** in the side rail for a ten step walk on the fictional demo listings from discovery to an informed application decision.
 - **Demo video and screenshots:** https://dacameragirl.github.io/Handshake-FitCheck/media/fitcheck-demo.mp4, recorded by CI from the live build, with screenshots in the same folder
 
 ![FitCheck dashboard with scored opportunities, fit summary and the schedule tab](docs/screenshot-desktop.png)
@@ -71,19 +71,20 @@ FitCheck is designed as a working product rather than a landing page. A dark nav
 
 ## 3. Implementation and testing
 
-**Stack:** plain HTML, CSS and JavaScript modules with no framework, no build step and no runtime dependencies, served as static files from GitHub Pages. State lives in `localStorage` under one key (`fitcheck:v1`), is validated on load, and version 1 saved lists migrate into the tracker.
+**Stack:** plain HTML, CSS and JavaScript modules with no framework, no build step and no runtime dependencies, served as static files from GitHub Pages. Real postings are fetched once per release and every morning by the deploy job, never from the student's browser. State lives in `localStorage` (`fitcheck:live:v1` for real postings, `fitcheck:v1` for demo listings), is validated on load, and version 1 saved lists migrate into the tracker.
 
 ```
 index.html          Page structure, prototype notice, dialogs, guided demo
 styles.css          Palette and responsive layout (desktop, tablet, mobile)
-src/data.js         Fictional listings, six sample students, tracker stages
+src/data.js         Six fictional students, 21 fictional demo listings, real or demo mode
+src/live.js         Real postings, written by scripts/fetch-listings.mjs at deploy time
 src/scoring.js      Pure scoring, caps, filtering and sorting
 src/insights.js     Schedule grid, eligibility analysis, pay, questions, readiness, what if
 src/store.js        localStorage load, save, repair and migration
 src/detail.js       Detail panel tabs, built from the pure functions
 src/app.js          Rendering, routing, compare, tracker, simulation and demo
 tests/              Unit tests and Playwright browser tests
-scripts/            Local static server and static checks
+scripts/            Local static server, static checks, posting fetcher, media capture
 ```
 
 **Run it locally:** `npm install`, then `npm start` and open http://localhost:4173/. Any static file server works for viewing.
@@ -93,17 +94,18 @@ scripts/            Local static server and static checks
 - `npm test` runs the unit tests for every check, both caps, the authorization gate, current job and travel conflicts, the schedule grid, eligibility grouping, pay normalization, question generation, readiness levels, comparison, the What if simulation, all six sample students, storage repair and version 1 migration. One test confirms that no listing is ever a Strong fit while a firm limit is in conflict, for every student.
 - `npm run lint` confirms every referenced file and every ARIA or label target exists, and that the notice and attribution are present.
 - `npm run test:e2e` drives the real interface in Chromium at desktop (1440 px), tablet (820 px) and mobile (Pixel 7) sizes: the complete student journey, each detail tab, the simulation with and without Apply, comparison limits, the tracker, sample students, the guided demo and its state restore, keyboard only use including tab arrow keys, accessible names, axe WCAG 2.1 AA scans of every screen and tab, persistence after reload, horizontal overflow, load time, rescoring speed and zero console errors or failed requests.
-- GitHub Actions runs all of this on every push and pull request, publishes `main` to GitHub Pages, then runs the browser suite again against the live URL.
+- `tests/live.spec.mjs` covers real posting mode: source and last verified lines, direct apply links, Not listed for every missing detail, stated sponsorship limits as confirmed conflicts, closed postings in the tracker, switching to demo listings and back, the guided demo round trip and an axe scan. Its `@real` check runs on the freshly fetched postings and on the live site, and confirms the apply links are not dead.
+- GitHub Actions runs all of this on every push and pull request, fetches real postings, publishes `main` to GitHub Pages, then runs the browser suite again against the live URL. A daily schedule refreshes the postings the same way.
 
 Accessibility work includes a skip link, landmark regions, labelled controls, the ARIA tabs pattern with arrow, Home and End keys, `aria-pressed` toggles, polite live regions for result counts and score updates, native dialogs with Escape and focus return, a non modal guided demo that Escape closes, visible focus rings and AA colour contrast.
 
 ## 4. How AI was used
 
-I used Claude (Anthropic) as an engineering partner. I wrote the product brief, the requirements and the acceptance criteria, and I reviewed the result. Claude drafted the fictional dataset, the scoring rules, the interface code, the tests and these docs from that brief, ran the test suites and reported results. Every rule is readable code with explanations shown to the student, so a person can check the logic rather than trust a black box. No AI model runs inside the prototype: scores, questions and reports come from fixed rules, not from a model.
+I used Claude (Anthropic) as an engineering partner. I wrote the product brief, the requirements and the acceptance criteria, and I reviewed the result. Claude drafted the fictional students and demo listings, the posting fetcher, the scoring rules, the interface code, the tests and these docs from that brief, ran the test suites and reported results. Every rule is readable code with explanations shown to the student, so a person can check the logic rather than trust a black box. No AI model runs inside the prototype: scores, questions and reports come from fixed rules, not from a model.
 
-## Fictional data and simulated behavior
+## Data sources and simulated behavior
 
-See [`docs/DATA.md`](docs/DATA.md). In short: all 21 listings, employers, recruiters and the six sample students are invented. Cities are real place names used only for location matching, and travel times are invented estimates. Nothing is sent to a server, there are no accounts and no real employer integrations, and applying is out of scope by design.
+See [`docs/DATA.md`](docs/DATA.md). In short: listings are real public postings read from employers' own Greenhouse and Lever job boards, plus the Handshake AI Fellowship from Handshake's public pages, and only what each posting states is used. Missing details show as Not listed. The six students are fictional, and 21 fictional demo listings power the guided demo and tests. No Handshake data, signed in pages or personal information is used, nothing is sent to a server, and applying happens on the employer's own site.
 
 ---
 

@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-30 (version 3: enterprise interface with navigation rail, dense rows, command palette, shortcuts and CSV export)
+Last updated: 2026-12-30 (version 5: real public postings with direct apply links and daily refresh, Handshake AI Fellowship from public pages, after version 4's Insights dashboard, bulk actions, compact rows and dark theme)
 
 | Area | Status |
 | --- | --- |
@@ -11,8 +11,9 @@ Last updated: 2026-12-30 (version 3: enterprise interface with navigation rail, 
 | Dashboard: search, filters, sorting, dismiss, undo, restore | Done |
 | Preferences with work authorization, current job blocks and live preview | Done |
 | Palette inspired by Handshake AI, independent FitCheck identity, AA contrast | Done, axe scanned |
-| Unit tests (`npm test`) | 53 passing |
-| Browser tests (`npm run test:e2e`, 3 viewports) | 82 passing in CI and against the live site |
+| Real postings: fetcher, Not listed for missing facts, source and last verified, closed posting handling, daily refresh | Done, unit and browser tested |
+| Unit tests (`npm test`) | 54 passing |
+| Browser tests (`npm run test:e2e`, 3 viewports) | 125 passing in CI, plus the `@real` check on fetched postings and on the live site (128 in the live run) |
 | GitHub Pages deploy and live verification | See the latest CI run on `main` |
 | Challenge submission | Not submitted. Waiting on Angela's approval of the revised design. |
 
@@ -24,5 +25,6 @@ Last updated: 2026-12-30 (version 3: enterprise interface with navigation rail, 
 
 ## Known limits (by design)
 
-- Fictional data only, no accounts, no applying, no messaging. Copy actions only fill the clipboard.
-- Opportunity list is fixed at 21 listings. Deadlines count from a fixed demo date, December 29, 2026.
+- Real postings come only from public Greenhouse and Lever boards and Handshake's public Fellowship pages. Students are fictional. No accounts, no messaging, and applying happens on the employer's site. Copy actions only fill the clipboard.
+- Postings rarely state weekly hours, class time shifts or deadlines, so those show as Not listed and count as half points, never as confirmed.
+- Demo listings stay fixed at 21, with deadlines counted from December 29, 2026.

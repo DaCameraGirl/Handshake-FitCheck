@@ -8,9 +8,9 @@ Handshake FitCheck: a static, single feature prototype (student job compatibilit
 
 ## Rules
 
-1. Keep it one focused feature. Do not add accounts, backends, real employer integrations, analytics or a general job board.
-2. All data stays fictional. Never add real student, employer or recruiter information, and never scrape Handshake.
-3. Keep the "Prototype with made-up data" notice, the independent concept statement and the creator attribution visible.
+1. Keep it one focused feature. Do not add accounts, backends, analytics or a general job board. Real postings come only from public employer job board APIs and Handshake's public Fellowship pages, read at deploy time by `scripts/fetch-listings.mjs`.
+2. Students stay fictional. Never add real student or recruiter information, never read signed in or private pages, and never scrape Handshake. Use only what a posting states and show everything else as Not listed.
+3. Keep the data notice (real postings or made-up demo data), the independent concept statement and the creator attribution visible.
 4. Scoring must stay deterministic and explainable. Firm limits (eligibility, authorization, weekly hours, class, job and travel conflicts) keep their caps. Unknown employer information must never be shown as confirmed, and no copy may imply that a score guarantees employment.
 5. No build step and no runtime dependencies. Plain HTML, CSS and ES modules served from GitHub Pages. Keep module filenames in `src/` flat and lowercase so the deploy cache busting covers them.
 6. Before pushing: `npm run lint`, `npm test` and `npm run test:e2e` must pass. Do not skip or weaken tests to get green.
