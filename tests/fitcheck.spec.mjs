@@ -532,9 +532,9 @@ test('guided demo walks from discovery to a decision and restores the student st
   await expect(tour).toBeVisible();
   await expect(page.locator('#tour-title')).toBeFocused();
   const titles = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     titles.push(await page.locator('#tour-title').textContent());
-    await expect(page.locator('#tour-step')).toHaveText(`Step ${i + 1} of 9`);
+    await expect(page.locator('#tour-step')).toHaveText(`Step ${i + 1} of 10`);
     if (i === 3) {
       const root = isNarrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
       await expect(panel(root).locator('.wi-compare .ring').nth(1)).toHaveAttribute('aria-label', /Fit score 100/);
@@ -543,7 +543,7 @@ test('guided demo walks from discovery to a decision and restores the student st
     if (i === 7) await expect(page.locator('#stage-ready')).toContainText('Data Analyst Intern');
     await page.locator('#tour-next').click();
   }
-  expect(new Set(titles).size).toBe(9);
+  expect(new Set(titles).size).toBe(10);
   await expect(page.locator('#tour')).toBeHidden();
   await expect(page.locator('#toast')).toContainText('Demo finished');
   expect(await page.evaluate(() => localStorage.getItem('fitcheck:v1'))).toBe(stored);
@@ -708,4 +708,93 @@ test('column headers sort the list and show which sort is active', async ({ page
   expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
   await head.getByRole('button', { name: 'Fit' }).click();
   await expect(page.locator('#cards > li').first()).toHaveAttribute('data-id', 'lra-data-intern');
+});
+
+/* ---------------- Version 4: insights, bulk actions, density, dark theme ---------------- */
+
+async function axeClean(page, where) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const bad = r.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+  expect(bad).toEqual([]);
+}
+
+test('insights dashboard charts every listing and links back to the details', async ({ page }) => {
+  await page.getByRole('link', { name: 'Insights' }).click();
+  await expect(page.locator('#insights-heading')).toBeFocused();
+  for (const h of ['Fit distribution', 'Best next moves', 'Pay against fit', 'What stands in the way', 'Deadline runway', 'Information quality']) {
+    await expect(page.getByRole('heading', { name: h })).toBeVisible();
+  }
+  const counts = await page.locator('.hbars').first().locator('.hb-n').allTextContents();
+  expect(counts.map(Number).reduce((a, b) => a + b, 0)).toBe(21);
+  const points = page.locator('.sc-pt');
+  expect(await points.count()).toBeGreaterThan(10);
+  await page.getByRole('button', { name: /^Financial Analyst I at Quarry Street Capital: fit 35/ }).click();
+  await expect(page.locator('#detail-dialog')).toBeVisible();
+  await expect(page.locator('#detail-dialog [data-tab="pay"]')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await noHorizontalOverflow(page, 'insights');
+  await axeClean(page, 'insights');
+  await page.getByRole('button', { name: 'Show strong fit or better in Discover' }).click();
+  await expect(page.getByLabel('Minimum fit score')).toHaveValue('80');
+  await expect(page.locator('#cards > li')).toHaveCount(5);
+});
+
+test('bulk select saves, compares within the limit and dismisses with undo', async ({ page }) => {
+  const ids = ['lra-data-intern', 'hcf-data-eng', 'bwa-quant-intern', 'kae-test-intern', 'gpu-nlp-ra'];
+  for (const id of ids.slice(0, 2)) await card(page, id).getByLabel(/^Select /).check();
+  const bar = page.getByRole('region', { name: 'Selected listings' });
+  await expect(bar).toContainText('2 selected');
+  await bar.getByRole('button', { name: 'Save selected' }).click();
+  await expect(page.locator('[data-count="tracker"]')).toHaveText('2');
+  await expect(bar).toBeHidden();
+  for (const id of ids) await card(page, id).getByLabel(/^Select /).check();
+  await bar.getByRole('button', { name: 'Compare selected' }).click();
+  await expect(page.locator('[data-count="compare"]')).toHaveText('4');
+  await expect(page.locator('#toast')).toContainText('1 did not fit');
+  await card(page, 'sbm-marketing').getByLabel(/^Select /).check();
+  await card(page, 'sli-it-support').getByLabel(/^Select /).check();
+  await bar.getByRole('button', { name: 'Dismiss selected' }).click();
+  await expect(page.locator('#cards > li')).toHaveCount(19);
+  await page.locator('#toast-undo').click();
+  await expect(page.locator('#cards > li')).toHaveCount(21);
+});
+
+test('compact rows and the dark theme persist after reload', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  await page.locator('#cmdk-q').fill('compact rows');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+  await expect(page.locator('#cards .card-why').first()).toBeHidden();
+  await page.keyboard.press('Control+k');
+  await page.locator('#cmdk-q').fill('dark theme');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+  if (!isMobile(page)) await expect(page.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#statusbar')).toContainText('21 fictional listings');
+});
+
+test('the dark theme passes accessibility checks on every screen', async ({ page }) => {
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fitcheck:v1') || '{}');
+    localStorage.setItem('fitcheck:v1', JSON.stringify({ ...s, theme: 'dark' }));
+  });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await axeClean(page, 'dark discover');
+  const d = await openDetails(page, 'chs-backend-intern');
+  for (const t of ['overview', 'schedule', 'eligibility', 'pay', 'readiness']) {
+    await d.locator(`[role="tab"][data-tab="${t}"]`).click();
+    await axeClean(page, `dark ${t}`);
+  }
+  await closeDetails(page);
+  await card(page, 'lra-data-intern').getByRole('button', { name: /^Compare/ }).click();
+  await page.getByRole('link', { name: 'Insights' }).click();
+  await axeClean(page, 'dark insights');
+  await page.getByRole('link', { name: /^Compare/ }).first().click();
+  await axeClean(page, 'dark compare');
+  await page.getByRole('link', { name: 'My preferences' }).click();
+  await axeClean(page, 'dark preferences');
 });

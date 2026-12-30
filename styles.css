@@ -544,6 +544,128 @@ body.touring dialog[open] { position: fixed; inset: 0; margin: auto; z-index: 30
   dialog[open] { position: static; box-shadow: none; border: 0; max-height: none; width: auto; }
   body { background: #fff; }
 }
+/* Row selection and bulk actions */
+.card { padding-left: 40px; }
+.row-check { position: absolute; left: 12px; top: 16px; width: 20px; height: 20px; display: grid; place-items: center; }
+.row-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); }
+.card.is-checked { background: var(--teal-50); }
+.list-head { padding-left: 40px; }
+.bulk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--ink); color: #fff; border-radius: var(--radius); padding: 8px 12px; margin-bottom: 8px; }
+.bulk-bar p { font-weight: 700; margin-right: auto; font-variant-numeric: tabular-nums; }
+.bulk-bar .btn-primary { background: var(--lime); color: #0d1117; }
+.bulk-bar .btn-ghost { background: transparent; color: #fff; border-color: #4a5260; }
+.bulk-bar .btn-link { color: var(--aqua); }
+
+/* Density */
+.density-btn { white-space: nowrap; }
+[data-density="compact"] .card { padding-top: 8px; padding-bottom: 8px; gap: 10px; }
+[data-density="compact"] .card-why, [data-density="compact"] .card .meta .m-hours { display: none; }
+[data-density="compact"] .card .flags { margin-top: 2px; }
+[data-density="compact"] .card-actions { flex-direction: row; flex-wrap: wrap; }
+[data-density="compact"] .card-actions .btn { width: auto; min-height: 26px; padding: 2px 8px; }
+[data-density="compact"] .row-check { top: 10px; }
+[data-density="compact"] .card-score .ring { --size: 34px; }
+
+/* Insights */
+.insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.ipanel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.ipanel-wide { grid-column: 1 / -1; }
+.ipanel h2 { font-size: 1rem; }
+.ih3 { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--soft); margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+.hbars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.hbars li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 40px 60px; gap: 10px; align-items: center; font-size: .9rem; }
+.hbars-wide li { grid-template-columns: 170px minmax(0, 1fr) minmax(0, 200px); }
+.hb-label { font-weight: 600; }
+.hb-track { height: 12px; background: var(--panel); border-radius: 3px; overflow: hidden; display: flex; }
+.hb-fill { display: block; height: 100%; background: var(--c); }
+.hb-seg { display: block; height: 100%; }
+.hb-seg.s-conflict, .hb-key.s-conflict { background: var(--low); }
+.hb-seg.s-partial, .hb-key.s-partial { background: #d58b1c; }
+.hb-seg.s-unknown, .hb-key.s-unknown { background: #9aa3ae; }
+.hb-n { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .84rem; }
+.big-n { font-size: 2.2rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
+.scatter { position: relative; padding: 8px 8px 0 34px; }
+.sc-plot { position: relative; height: 280px; border-left: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); margin-top: 10px; }
+.sc-grid { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
+.sc-grid span { position: absolute; left: -30px; top: -9px; font-size: .74rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.sc-grid-strong { border-top: 1px solid var(--strong); }
+.sc-min { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--ink); opacity: .55; }
+.sc-pt { position: absolute; transform: translate(-50%, 50%); width: 30px; height: 22px; border-radius: 4px; border: 1px solid var(--c); background: var(--tint); color: var(--c); font: 700 .72rem/1 inherit; font-variant-numeric: tabular-nums; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.sc-pt:hover { background: var(--c); color: #fff; z-index: 2; }
+.sc-x { position: relative; height: 20px; margin-top: 4px; }
+.sc-x span { position: absolute; transform: translateX(-50%); font-size: .74rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.sc-axis { text-align: center; font-size: .78rem; color: var(--soft); font-weight: 600; }
+.runway, .moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.runway li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .9rem; }
+.moves li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+.moves li:first-child { border-top: 0; }
+.moves p { margin-top: 2px; }
+
+/* Status bar */
+.statusbar { font: 500 .78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #b9c2cd; border-bottom: 1px solid #2a313c; padding-bottom: 10px; margin-bottom: 4px; }
+
+/* Dark theme. Sidebar stays dark in both themes. */
+[data-theme="dark"] {
+  --ink: #e8ecf1;
+  --muted: #bdc5cf;
+  --soft: #9ca7b4;
+  --bg: #0b0f14;
+  --surface: #121820;
+  --panel: #182029;
+  --line: #27313d;
+  --line-strong: #3a4654;
+  --rail: #06090d;
+  --rail-2: #121820;
+  --brand-600: #cfd6de;
+  --lime-50: #222c14;
+  --lime-line: #7f9a1a;
+  --aqua-50: #0f2427;
+  --teal: #62d2d5;
+  --teal-50: #0f2627;
+  --strong: #4fd49c;
+  --good: #63c7e2;
+  --partial: #f1b65f;
+  --low: #ff8f80;
+  --strong-bg: #0e271c;
+  --good-bg: #0e222b;
+  --partial-bg: #2b200d;
+  --low-bg: #2f1513;
+  --info-bg: #0f242a;
+  --info-line: #2d5662;
+  --warn-bg: #2b200d;
+  --warn-line: #6b5020;
+  --danger-bg: #2f1513;
+  --danger-line: #6e2d27;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  --focus: 0 0 0 2px #0b0f14, 0 0 0 4px var(--teal);
+  color-scheme: dark;
+}
+[data-theme="dark"] .btn-primary { background: var(--lime); color: #0d1117; }
+[data-theme="dark"] .btn-primary:hover { background: #e2fb86; }
+[data-theme="dark"] .btn-saved, [data-theme="dark"] .stage-tag { color: #d9f58a; }
+[data-theme="dark"] .card:hover { background: #151c25; }
+[data-theme="dark"] .card.is-selected { background: #1a2316; }
+[data-theme="dark"] .card.is-selected::before { background: var(--lime); }
+[data-theme="dark"] .dialog, [data-theme="dark"] .dialog-head { background: var(--surface); color: var(--ink); }
+[data-theme="dark"] .footer { background: #06090d; }
+[data-theme="dark"] .toast { background: #e8ecf1; color: #0d1117; }
+[data-theme="dark"] .toast-undo { color: #0d1117; border-color: #59616d; }
+[data-theme="dark"] .tour { background: #121820; }
+[data-theme="dark"] .compare-tray, [data-theme="dark"] .bulk-bar { background: #1f2833; border-color: #36424f; }
+[data-theme="dark"] .tag-best { color: #0d1117; }
+[data-theme="dark"] .sched-cell input:checked + span { background: #e8ecf1; border-color: #e8ecf1; }
+[data-theme="dark"] .sched-cell input:checked + span::after { color: #0d1117; }
+[data-theme="dark"] .sched-job .sched-cell input:checked + span { background: var(--teal); border-color: var(--teal); }
+[data-theme="dark"] .wk-class { background: #222b36; border-color: #3a4654; }
+[data-theme="dark"] .wk-job { border-color: #2b6b6c; }
+[data-theme="dark"] .bd, [data-theme="dark"] .paybar, [data-theme="dark"] .confirm-bar { background: #2a3441; }
+[data-theme="dark"] .bd-conflict::after { background: repeating-linear-gradient(135deg, var(--low) 0 2px, #5a2420 2px 4px); }
+[data-theme="dark"] .sc-pt:hover { color: #0d1117; }
+[data-theme="dark"] .wk-flag { background: #ff8f80; color: #0d1117; }
+[data-theme="dark"] .status-dot.s-unknown { background: transparent; }
+[data-theme="dark"] .card-why { color: var(--muted); }
+[data-theme="dark"] .proto-banner { background: #151a21; }
+
 /* Wide desktop: pay and deadline columns */
 @media (min-width: 1100px) {
   .tablet-only { display: none; }
@@ -557,6 +679,8 @@ body.touring dialog[open] { position: fixed; inset: 0; margin: auto; z-index: 30
 }
 /* Tablet: the navigation rail becomes a top bar, details open in a sheet */
 @media (max-width: 1099px) {
+  .insights { grid-template-columns: minmax(0, 1fr); }
+  #theme-toggle { width: auto; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: sticky; top: 0; z-index: 30; height: auto; overflow: visible; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; }
   .brand { padding: 0; }
@@ -590,6 +714,13 @@ body.touring dialog[open] { position: fixed; inset: 0; margin: auto; z-index: 30
 }
 /* Mobile */
 @media (max-width: 759px) {
+  .hbars li { grid-template-columns: 100px minmax(0, 1fr) 30px 46px; font-size: .84rem; }
+  .hbars-wide li { grid-template-columns: 110px minmax(0, 1fr); }
+  .hbars-wide .hb-n { grid-column: 1 / -1; }
+  .sc-plot { height: 220px; }
+  .density-btn, #theme-toggle { display: none; }
+  .card { padding-left: 36px; }
+  .row-check { left: 8px; }
   main { padding: 0 12px 40px; }
   .proto-banner p { padding: 6px 12px; }
   .sidebar { padding: 8px 12px; }

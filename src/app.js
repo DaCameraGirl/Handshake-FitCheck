@@ -29,7 +29,8 @@ let dialogId = null;
 let detailTab = 'overview';
 let lastTrigger = null;
 let undo = null;
-let tour = null; // { step, snapshot } while the guided demo runs
+let tour = null;
+const bulk = new Set(); // rows ticked for a bulk action, kept in memory only // { step, snapshot } while the guided demo runs
 
 // What if simulation. The draft is never saved until the student selects Apply.
 let draft;
@@ -39,8 +40,11 @@ let draftImpact = [];
 function persist() {
   if (!tour) saveState(state);
 }
+let lastScoreMs = 0;
 function recompute() {
+  const t0 = performance.now();
   scores = scoreAll(state.profile, OPPORTUNITIES);
+  lastScoreMs = performance.now() - t0;
   resetDraft();
 }
 function resetDraft() {
@@ -193,7 +197,8 @@ function cardHtml(o) {
     : pay.status === 'unpaid' ? '<strong>Unpaid</strong><span>no pay</span>'
       : `<strong>${esc(pay.text.hourly)}</strong><span>per hour${o.pay.type === 'annual' ? ', from salary' : ''}</span>`;
   const dueCell = `<strong>${formatDay(o.deadline).replace(/, \d{4}$/, '')}</strong><span>${days < 0 ? 'closed' : days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}</span>`;
-  return `<li class="card${o.id === selectedId ? ' is-selected' : ''}" data-id="${o.id}">
+  return `<li class="card${o.id === selectedId ? ' is-selected' : ''}${bulk.has(o.id) ? ' is-checked' : ''}" data-id="${o.id}">
+    <label class="row-check"><input type="checkbox" data-select="${o.id}"${bulk.has(o.id) ? ' checked' : ''}><span class="visually-hidden">Select ${name}</span></label>
     <div class="card-score">
       ${ring(r)}
       <div class="score-meta"><p class="card-band band-text-${r.band.id}">${r.band.label}${stage ? ` <span class="stage-tag">${stageLabel(stage)}</span>` : ''}</p>${breakdownHtml(r)}</div>
@@ -284,6 +289,7 @@ function renderList({ keepFocus = false } = {}) {
 
   if (!list.some((o) => o.id === selectedId)) selectedId = narrow.matches ? null : list[0]?.id || null;
   $$('#cards > li').forEach((li) => li.classList.toggle('is-selected', li.dataset.id === selectedId));
+  renderBulk();
   renderDetail(keepFocus);
 }
 
@@ -709,13 +715,14 @@ function renderPreview(announce) {
 }
 
 /* ---------- Routing and render ---------- */
-const VIEWS = ['discover', 'tracker', 'compare', 'dismissed', 'profile'];
-const VIEW_TITLES = { discover: 'Discover', tracker: 'Tracker', compare: 'Compare', dismissed: 'Dismissed', profile: 'My preferences' };
-const HEADINGS = { discover: '#list-heading', dismissed: '#list-heading', tracker: '#tracker-heading', compare: '#compare-heading', profile: '#profile-heading' };
+const VIEWS = ['discover', 'insights', 'tracker', 'compare', 'dismissed', 'profile'];
+const VIEW_TITLES = { insights: 'Insights', discover: 'Discover', tracker: 'Tracker', compare: 'Compare', dismissed: 'Dismissed', profile: 'My preferences' };
+const HEADINGS = { insights: '#insights-heading', discover: '#list-heading', dismissed: '#list-heading', tracker: '#tracker-heading', compare: '#compare-heading', profile: '#profile-heading' };
 function setView(v) {
   view = VIEWS.includes(v) ? v : 'discover';
   $('#view-list').hidden = !['discover', 'dismissed'].includes(view);
   $('#view-tracker').hidden = view !== 'tracker';
+  $('#view-insights').hidden = view !== 'insights';
   $('#view-compare').hidden = view !== 'compare';
   $('#view-profile').hidden = view !== 'profile';
   $$('[data-view-link]').forEach((a) => {
@@ -727,8 +734,11 @@ function setView(v) {
 function render(opts = {}) {
   renderCounts();
   syncStudentSwitch();
+  renderStatusbar();
+  applyPrefs();
   if (view === 'profile') { renderPreview(false); syncScenarioButtons(); }
   else if (view === 'tracker') withFocus(renderTracker, opts.keepFocus);
+  else if (view === 'insights') withFocus(renderInsights, opts.keepFocus);
   else if (view === 'compare') withFocus(renderCompare, opts.keepFocus);
   else renderList(opts);
   if (view !== 'discover' && view !== 'dismissed') renderDetail(opts.keepFocus);
@@ -801,6 +811,11 @@ const TOUR_STEPS = [
     run: () => { detailTab = 'overview'; state.tracker = { 'lra-data-intern': 'ready', 'kae-test-intern': 'researching', 'gpu-nlp-ra': 'saved' }; go('tracker'); },
   },
   {
+    title: 'The whole picture',
+    text: 'Insights sums up every listing with the same rules: how many fit, what blocks the rest, pay against fit, and which deadlines come first.',
+    run: () => { detailTab = 'overview'; go('insights'); },
+  },
+  {
     title: 'Same listings, a different student',
     text: 'Lin will need visa sponsorship. Postings that say they cannot sponsor move down with a clear eligibility conflict, and listings that say nothing get a question instead of a guess. Try the other sample students in My preferences.',
     run: () => { detailTab = 'overview'; loadScenario('international', { quiet: true }); go('discover'); },
@@ -856,6 +871,139 @@ $('#tour-exit').addEventListener('click', endTour);
 $('#tour').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); endTour(); } });
 
 
+
+/* ---------- Insights ---------- */
+const CHECK_KEYS_HARD = ['authorization', 'degree', 'graduation', 'hours', 'schedule'];
+const CHECK_KEYS_PREF = ['location', 'pay', 'goals'];
+function renderInsights() {
+  const list = OPPORTUNITIES.filter((o) => !state.dismissed.includes(o.id));
+  const rs = list.map((o) => ({ o, r: scores.get(o.id) }));
+  const n = rs.length || 1;
+  $('#insights-sub').textContent = `${list.length} listings scored for ${state.profile.name}. Every figure comes from the same rules as the list.`;
+  const bands = [
+    ['strong', 'Strong fit', '80 to 100', 80], ['good', 'Good fit', '60 to 79', 60], ['partial', 'Partial fit', '40 to 59', 40], ['low', 'Low fit', 'under 40', null],
+  ].map(([id, label, range, min]) => ({ id, label, range, min, count: rs.filter((x) => x.r.band.id === id).length }));
+  const dist = `<section class="ipanel" aria-labelledby="in-dist"><h2 id="in-dist">Fit distribution</h2>
+    <ul class="hbars">${bands.map((b) => `<li><span class="hb-label">${b.label}<span class="hint"> ${b.range}</span></span><span class="hb-track" aria-hidden="true"><span class="hb-fill band-${b.id}" style="width:${(b.count / n) * 100}%"></span></span><span class="hb-n">${b.count}</span>${b.min !== null ? `<button type="button" class="btn btn-link btn-sm" data-band-filter="${b.min}" aria-label="Show ${b.label.toLowerCase()} or better in Discover">Show</button>` : '<span></span>'}</li>`).join('')}</ul></section>`;
+
+  const row = (k) => {
+    const cs = rs.map((x) => [...x.r.gates, ...x.r.checks].find((c) => c.key === k));
+    const c = { conflict: cs.filter((x) => x.status === 'conflict').length, partial: cs.filter((x) => x.status === 'partial').length, unknown: cs.filter((x) => x.status === 'unknown').length };
+    const label = cs[0].label;
+    return `<li><span class="hb-label">${esc(label)}</span><span class="hb-track hb-stack" aria-hidden="true"><span class="hb-seg s-conflict" style="width:${(c.conflict / n) * 100}%"></span><span class="hb-seg s-partial" style="width:${(c.partial / n) * 100}%"></span><span class="hb-seg s-unknown" style="width:${(c.unknown / n) * 100}%"></span></span><span class="hb-n">${c.conflict} conflict, ${c.partial} partly, ${c.unknown} not listed</span></li>`;
+  };
+  const blockers = `<section class="ipanel" aria-labelledby="in-block"><h2 id="in-block">What stands in the way</h2>
+    <p class="hint">Listings per check that miss in full, in part, or say nothing.</p>
+    <h3 class="ih3">Hard limits</h3><ul class="hbars hbars-wide">${CHECK_KEYS_HARD.map(row).join('')}</ul>
+    <h3 class="ih3">Flexible preferences</h3><ul class="hbars hbars-wide">${CHECK_KEYS_PREF.map(row).join('')}</ul>
+    <ul class="wk-legend" aria-hidden="true"><li><span class="wk-key hb-key s-conflict"></span>Conflict</li><li><span class="wk-key hb-key s-partial"></span>Partly fits</li><li><span class="wk-key hb-key s-unknown"></span>Not listed</li></ul></section>`;
+
+  const paid = rs.map((x) => ({ ...x, pay: compensation(x.o) })).filter((x) => x.pay.hourly && x.pay.status !== 'unpaid');
+  const unpaid = rs.filter((x) => !compensation(x.o).hourly || compensation(x.o).status === 'unpaid');
+  const maxPay = Math.max(state.profile.minHourly, ...paid.map((x) => x.pay.hourly.max)) || 10;
+  const xMax = Math.ceil((maxPay + 2) / 10) * 10;
+  const pos = (v) => `${(v / xMax) * 100}%`;
+  const ticks = Array.from({ length: xMax / 10 + 1 }, (_, i) => i * 10);
+  const map = `<section class="ipanel ipanel-wide" aria-labelledby="in-map"><h2 id="in-map">Pay against fit</h2>
+    <p class="hint">Each square is a listing at its top hourly rate. Top right is high fit and high pay. The dashed line is your $${state.profile.minHourly} minimum.</p>
+    <div class="scatter">
+      <div class="sc-plot">
+        ${[20, 40, 60, 80].map((y) => `<span class="sc-grid${y === 80 ? ' sc-grid-strong' : ''}" style="bottom:${y}%"><span>${y}</span></span>`).join('')}
+        <span class="sc-min" style="left:${pos(state.profile.minHourly)}" aria-hidden="true"></span>
+        ${paid.map((x) => `<button type="button" class="sc-pt band-${x.r.band.id}" style="left:${pos(x.pay.hourly.max)};bottom:${x.r.score}%" data-open="${x.o.id}" data-open-tab="pay" aria-haspopup="dialog" aria-label="${esc(x.o.title)} at ${esc(x.o.employer)}: fit ${x.r.score}, up to ${esc(x.pay.text.hourly.split(' to ').pop())} an hour"><span aria-hidden="true">${x.r.score}</span></button>`).join('')}
+      </div>
+      <div class="sc-x" aria-hidden="true">${ticks.map((t) => `<span style="left:${pos(t)}">$${t}</span>`).join('')}</div>
+      <p class="sc-axis" aria-hidden="true">Top hourly pay</p>
+    </div>
+    ${unpaid.length ? `<p class="hint">Not on the chart, pay not listed or unpaid: ${unpaid.map((x) => esc(x.o.title)).join(', ')}.</p>` : ''}</section>`;
+
+  const buckets = [['Closes within 14 days', 0, 14], ['15 to 30 days', 15, 30], ['31 to 60 days', 31, 60], ['Later', 61, 9999]];
+  const runway = `<section class="ipanel" aria-labelledby="in-run"><h2 id="in-run">Deadline runway</h2>
+    ${buckets.map(([label, lo, hi]) => {
+      const items = rs.filter((x) => { const d = daysUntil(x.o.deadline); return d >= lo && d <= hi; }).sort((a, b) => a.o.deadline.localeCompare(b.o.deadline));
+      return `<h3 class="ih3">${label} <span class="count">${items.length}</span></h3>${items.length ? `<ul class="runway">${items.map((x) => `<li>${ring(x.r, 'ring-sm')}<button type="button" class="link-btn" data-open="${x.o.id}" data-open-tab="readiness" aria-haspopup="dialog">${esc(x.o.title)}</button><span class="hint">${formatDay(x.o.deadline)}</span></li>`).join('')}</ul>` : '<p class="column-empty">None</p>'}`;
+    }).join('')}</section>`;
+
+  const LEVEL_ORDER = { ready: 0, tradeoffs: 1, questions: 2, resolve: 3, 'not-recommended': 4 };
+  const moves = rs.map((x) => ({ ...x, rep: readinessReport(state.profile, x.o, state.tracker[x.o.id], x.r) }))
+    .filter((x) => x.rep.days >= 0 && LEVEL_ORDER[x.rep.level] <= 2)
+    .sort((a, b) => LEVEL_ORDER[a.rep.level] - LEVEL_ORDER[b.rep.level] || a.rep.days - b.rep.days).slice(0, 4);
+  const next = `<section class="ipanel" aria-labelledby="in-next"><h2 id="in-next">Best next moves</h2>
+    <p class="hint">Ready listings first, then the nearest deadline.</p>
+    ${moves.length ? `<ol class="moves">${moves.map((x) => `<li>${ring(x.r, 'ring-sm')}<div><button type="button" class="link-btn" data-open="${x.o.id}" data-open-tab="readiness" aria-haspopup="dialog">${esc(x.o.title)}</button><p class="hint">${esc(x.o.employer)} · apply by ${formatDay(x.o.deadline)}</p><p>${readinessBadge(x.rep.level)} ${esc((x.rep.steps.find((s) => !['optional', 'info', 'urgent'].includes(s.kind)) || x.rep.steps[0]).text)}</p></div></li>`).join('')}</ol>` : '<p class="column-empty">No listing is ready yet. The What if tab shows what would change that.</p>'}</section>`;
+
+  const avg = Math.round(rs.reduce((a, x) => a + x.r.confirmedShare, 0) / n);
+  const gaps = [...rs].sort((a, b) => a.r.confirmedShare - b.r.confirmedShare)[0];
+  const complete = `<section class="ipanel" aria-labelledby="in-comp"><h2 id="in-comp">Information quality</h2>
+    <p class="big-n">${avg}%</p><p class="hint">Average share of the details FitCheck checks that employers listed.</p>
+    <p>${rs.filter((x) => !x.r.missing.length).length} of ${rs.length} listings are complete. ${gaps ? `The biggest gap is ${esc(gaps.o.title)} at ${gaps.r.confirmedShare}%.` : ''}</p></section>`;
+
+  $('#insights-body').innerHTML = `${dist}${next}${map}${blockers}${runway}${complete}`;
+}
+
+/* ---------- Density, theme, bulk actions and status bar ---------- */
+function applyPrefs() {
+  document.documentElement.dataset.theme = state.theme;
+  document.documentElement.dataset.density = state.density;
+  $('#theme-toggle').setAttribute('aria-pressed', String(state.theme === 'dark'));
+  $('#density-toggle').setAttribute('aria-pressed', String(state.density === 'compact'));
+}
+$('#theme-toggle').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; persist(); applyPrefs(); toast(state.theme === 'dark' ? 'Dark theme on.' : 'Light theme on.'); });
+$('#density-toggle').addEventListener('click', () => { state.density = state.density === 'compact' ? 'comfortable' : 'compact'; persist(); applyPrefs(); });
+function renderBulk() {
+  for (const id of [...bulk]) if (!byId.has(id) || !$(`#cards > li[data-id="${id}"]`)) bulk.delete(id);
+  const bar = $('#bulk-bar');
+  bar.hidden = bulk.size === 0;
+  $('#bulk-count').textContent = `${bulk.size} selected`;
+  $('#bulk-save').hidden = view === 'dismissed';
+  $('#bulk-compare').hidden = view === 'dismissed';
+  $('#bulk-dismiss').textContent = view === 'dismissed' ? 'Restore selected' : 'Dismiss selected';
+}
+function bulkAction(kind) {
+  const ids = [...bulk];
+  if (!ids.length) return;
+  if (kind === 'save') {
+    for (const id of ids) if (!state.tracker[id]) state.tracker[id] = 'saved';
+    toast(`Saved ${ids.length} listing${ids.length === 1 ? '' : 's'} to your tracker.`);
+  } else if (kind === 'compare') {
+    const room = MAX_COMPARE - state.compare.length;
+    const add = ids.filter((id) => !state.compare.includes(id)).slice(0, Math.max(0, room));
+    state.compare.push(...add);
+    const left = ids.filter((id) => !state.compare.includes(id)).length;
+    toast(left ? `Added ${add.length}. The comparison holds ${MAX_COMPARE}, so ${left} did not fit.` : `Added ${add.length} to the comparison.`);
+  } else if (kind === 'dismiss') {
+    const before = { dismissed: [...state.dismissed], tracker: { ...state.tracker }, compare: [...state.compare] };
+    if (view === 'dismissed') {
+      state.dismissed = state.dismissed.filter((x) => !ids.includes(x));
+      toast(`Restored ${ids.length} listing${ids.length === 1 ? '' : 's'} to Discover.`);
+    } else {
+      state.dismissed.push(...ids.filter((x) => !state.dismissed.includes(x)));
+      for (const id of ids) delete state.tracker[id];
+      state.compare = state.compare.filter((x) => !ids.includes(x));
+      toast(`Dismissed ${ids.length} listing${ids.length === 1 ? '' : 's'}.`, () => { Object.assign(state, before); persist(); render(); });
+    }
+    if (ids.includes(selectedId)) selectedId = null;
+  }
+  bulk.clear();
+  persist();
+  render();
+  $('#list-heading').focus({ preventScroll: true });
+}
+$('#bulk-save').addEventListener('click', () => bulkAction('save'));
+$('#bulk-compare').addEventListener('click', () => bulkAction('compare'));
+$('#bulk-dismiss').addEventListener('click', () => bulkAction('dismiss'));
+$('#bulk-clear').addEventListener('click', () => { bulk.clear(); render(); $('#list-heading').focus({ preventScroll: true }); });
+document.addEventListener('change', (e) => {
+  const id = e.target.dataset?.select;
+  if (!id) return;
+  if (e.target.checked) bulk.add(id); else bulk.delete(id);
+  e.target.closest('li')?.classList.toggle('is-checked', e.target.checked);
+  renderBulk();
+});
+function renderStatusbar() {
+  $('#statusbar').textContent = `Ruleset 4.0 · ${OPPORTUNITIES.length} fictional listings · ${SCENARIOS.length} sample students · Demo date ${formatDay('2026-12-29')} · Scored in ${lastScoreMs < 1 ? 'under 1' : Math.round(lastScoreMs)} ms · Stored only in this browser`;
+}
+
 /* ---------- Export, print and the student switcher ---------- */
 function csvCell(v) {
   const t = String(v ?? '');
@@ -902,13 +1050,16 @@ function cmdkCandidates(q) {
   const hit = (text) => words.every((w) => text.toLowerCase().includes(w));
   const go = [
     { kind: 'View', label: 'Go to Discover', hint: 'All listings', run: () => navTo('discover') },
+    { kind: 'View', label: 'Go to Insights', hint: 'Charts across every listing', run: () => navTo('insights') },
     { kind: 'View', label: 'Go to Tracker', hint: `${Object.keys(state.tracker).length} tracked`, run: () => navTo('tracker') },
     { kind: 'View', label: 'Go to Compare', hint: `${state.compare.length} picked`, run: () => navTo('compare') },
     { kind: 'View', label: 'Go to Dismissed', hint: `${state.dismissed.length} dismissed`, run: () => navTo('dismissed') },
     { kind: 'View', label: 'Go to My preferences', hint: 'Edit what fits you', run: () => navTo('profile') },
-    { kind: 'Action', label: 'Start the guided demo', hint: 'Nine steps', run: () => (tour ? showTourStep() : startTour()) },
+    { kind: 'Action', label: 'Start the guided demo', hint: 'Ten steps', run: () => (tour ? showTourStep() : startTour()) },
     { kind: 'Action', label: 'How scoring works', hint: 'Weights and caps', run: () => $('#how-dialog').showModal() },
     { kind: 'Action', label: 'Keyboard shortcuts', hint: 'Press ?', run: () => $('#keys-dialog').showModal() },
+    { kind: 'Action', label: state.theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme', hint: 'Theme', run: () => $('#theme-toggle').click() },
+    { kind: 'Action', label: state.density === 'compact' ? 'Use comfortable rows' : 'Use compact rows', hint: 'Row density', run: () => { state.density = state.density === 'compact' ? 'comfortable' : 'compact'; persist(); applyPrefs(); } },
   ];
   const students = SCENARIOS.map((s) => ({ kind: 'Student', label: `Load ${s.profile.name}`, hint: s.summary, run: () => loadScenario(s.id) }));
   const listings = OPPORTUNITIES.filter((o) => !state.dismissed.includes(o.id)).map((o) => {
@@ -986,7 +1137,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key;
   if (gPending && Date.now() - gPending < 1200) {
     gPending = 0;
-    const dest = { d: 'discover', t: 'tracker', c: 'compare', p: 'profile', x: 'dismissed' }[k.toLowerCase()];
+    const dest = { d: 'discover', i: 'insights', t: 'tracker', c: 'compare', p: 'profile', x: 'dismissed' }[k.toLowerCase()];
     if (dest) { e.preventDefault(); navTo(dest); }
     return;
   }
@@ -1015,6 +1166,7 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
+  if (t.dataset.bandFilter !== undefined) { filters = { ...copyOf(DEFAULT_FILTERS), minScore: Number(t.dataset.bandFilter) }; syncFilterInputs(); navTo('discover'); return; }
   if (t.dataset.sortCol) { state.sort = t.dataset.sortCol; $('#sort').value = state.sort; persist(); render(); toast(`Sorted by ${SORTS[state.sort].label.toLowerCase()}.`); return; }
   if (t.dataset.open) openDetail(t.dataset.open, t, t.dataset.openTab || (view === 'tracker' ? 'readiness' : detailTab));
   else if (t.dataset.tab) selectTab(t.dataset.tab);

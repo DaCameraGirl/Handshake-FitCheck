@@ -8,7 +8,7 @@ export const STORAGE_KEY = 'fitcheck:v1';
 export const MAX_COMPARE = 4;
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
-export const defaultState = () => ({ profile: clone(SAMPLE_PROFILE), tracker: {}, dismissed: [], compare: [], sort: 'fit', scenario: 'undergrad' });
+export const defaultState = () => ({ profile: clone(SAMPLE_PROFILE), tracker: {}, dismissed: [], compare: [], sort: 'fit', scenario: 'undergrad', density: 'comfortable', theme: 'light' });
 
 const SLOTS = DAYS.flatMap((d) => BLOCKS.map((b) => `${d}-${b}`));
 const STAGE_IDS = TRACKER_STAGES.map((s) => s.id);
@@ -57,6 +57,8 @@ export function loadState(storage = globalThis.localStorage) {
       state.compare = Array.isArray(raw.compare) ? raw.compare.filter((x) => typeof x === 'string').slice(0, MAX_COMPARE) : [];
       if (typeof raw.sort === 'string') state.sort = raw.sort;
       if (typeof raw.scenario === 'string') state.scenario = raw.scenario;
+      if (['comfortable', 'compact'].includes(raw.density)) state.density = raw.density;
+      if (['light', 'dark'].includes(raw.theme)) state.theme = raw.theme;
     }
   } catch {
     /* corrupted storage: fall back to defaults */
@@ -67,8 +69,8 @@ export function loadState(storage = globalThis.localStorage) {
 
 export function saveState(state, storage = globalThis.localStorage) {
   try {
-    const { profile, tracker, dismissed, compare, sort, scenario } = state;
-    storage.setItem(STORAGE_KEY, JSON.stringify({ profile, tracker, dismissed, compare, sort, scenario }));
+    const { profile, tracker, dismissed, compare, sort, scenario, density, theme } = state;
+    storage.setItem(STORAGE_KEY, JSON.stringify({ profile, tracker, dismissed, compare, sort, scenario, density, theme }));
     return true;
   } catch {
     return false;
