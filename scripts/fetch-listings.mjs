@@ -71,9 +71,25 @@ function workModeOf(location, text, stated) {
   if (stated === 'remote' || /\bremote\b/i.test(location)) return 'remote';
   if (stated === 'hybrid' || /\bhybrid\b/i.test(location)) return 'hybrid';
   if (stated === 'on-site' || stated === 'onsite') return 'onsite';
-  if (/\b(this (role|position) is|we are|work) (fully )?(in[- ]office|on[- ]?site|in person)\b/i.test(text)) return 'onsite';
-  if (/\bhybrid (role|position|schedule|work)\b/i.test(text)) return 'hybrid';
+  // Explicit sentences about this role, strongest first.
+  if (/\b(this|the) (role|position|job|internship) is (fully |100% )?remote\b/i.test(text)) return 'remote';
+  if (/\bon-?site\s+(?:on\s+)?(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?)\b/i.test(text) || /\bhybrid (role|position|schedule|work|internship)\b|\b(this|the) (role|position|internship) is hybrid\b/i.test(text)) return 'hybrid';
+  if (/\b(this (role|position|internship) is|we are|work|working) (fully )?(in[- ]office|on[- ]?site|in person)\b/i.test(text)
+    || /\brequires? (you )?(to )?work on-?site\b|\bin-person internship\b|\bon-?site internship\b/i.test(text)) return 'onsite';
   return null;
+}
+
+/** Weekday shifts only when the posting gives days and hours, such as "Monday - Friday from 7:00am - 4:00pm". */
+const BLOCK_SPANS = { morning: [8, 12], afternoon: [12, 17], evening: [17, 21] };
+function scheduleOf(text) {
+  const m = text.match(/monday\s*(?:-|–|to|through)\s*friday[^.]{0,40}?(\d{1,2})(?::\d\d)?\s*(am|pm)\s*(?:-|–|to)\s*(\d{1,2})(?::\d\d)?\s*(am|pm)/i);
+  if (!m) return null;
+  const h = (n, ap) => (Number(n) % 12) + (ap.toLowerCase() === 'pm' ? 12 : 0);
+  const start = h(m[1], m[2]);
+  const end = h(m[3], m[4]);
+  if (!(end > start)) return null;
+  const blocks = Object.entries(BLOCK_SPANS).filter(([, [a, b]]) => start < b && end > a).map(([k]) => k);
+  return { shifts: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].flatMap((d) => blocks.map((b) => `${d}-${b}`)), stated: m[0].trim().slice(0, 120) };
 }
 
 /** First place in a location string, as "City, ST" when it reads that way. */
@@ -204,6 +220,7 @@ function summaryOf(text) {
 function build({ source, token, employer, id, title, location, url, text, team, posted, structuredPay, statedMode, ghToken, ghId }) {
   const workMode = workModeOf(location, text, statedMode);
   const grad = gradOf(text);
+  const sched = scheduleOf(text);
   return {
     id: `${source === 'Greenhouse' ? 'gh' : 'lv'}-${slug(token)}-${String(id).slice(-10)}`,
     real: true,
@@ -215,7 +232,8 @@ function build({ source, token, employer, id, title, location, url, text, team, 
     location: location.trim(),
     ...payFields(payOf(text, structuredPay)),
     hours: hoursOf(text),
-    schedule: null,
+    schedule: sched ? { shifts: sched.shifts } : null,
+    scheduleStated: sched ? sched.stated : null,
     degree: degreeOf(text),
     grad: grad ? { from: grad.from, to: grad.to } : null,
     gradStated: grad ? grad.stated : null,
