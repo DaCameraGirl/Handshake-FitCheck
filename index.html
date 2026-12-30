@@ -23,7 +23,7 @@
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0f1115"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#d4f65a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span class="brand-text"><span class="brand-small">Handshake</span> FitCheck</span>
     </a>
-    <button type="button" class="cmdk-btn" id="open-cmdk" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Search everything</span><kbd>Ctrl K</kbd></button>
+    <button type="button" class="cmdk-btn" id="open-cmdk" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
     <nav class="mainnav" aria-label="Main">
       <p class="nav-label">Workspace</p>
       <a href="#discover" data-view-link="discover"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Discover</span></a>
@@ -79,7 +79,6 @@
         </details>
       </div>
 
-      <p class="result-count" id="result-count" role="status" aria-live="polite"></p>
 
       <div class="layout">
         <aside class="filters" id="filters" aria-label="Filters">
@@ -116,6 +115,7 @@
 
         <div class="results">
           <h2 class="visually-hidden">Results</h2>
+          <p class="result-count" id="result-count" role="status" aria-live="polite"></p>
           <div class="list-head" aria-hidden="true"><span>Fit</span><span>Opportunity</span><span>Location</span><span>Pay</span><span>Hours</span><span>Deadline</span><span></span></div>
           <ul class="cards" id="cards" aria-label="Opportunities"></ul>
           <div class="empty" id="empty" hidden></div>
