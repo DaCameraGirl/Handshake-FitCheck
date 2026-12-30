@@ -61,9 +61,13 @@ A recommendation feed ranks listings by a hidden relevance score and leaves the 
 
 Fits earns full points, partly fits and not listed earn half, and a conflict earns none. Every weight is even, so the points shown always add up exactly to the score out of 100: 80+ Strong fit, 60 to 79 Good fit, 40 to 59 Partial fit, under 40 Low fit. A degree, major, graduation or work authorization conflict caps the score at 35. A firm availability conflict (hours above the limit, a range that can go past it, an overlap with a class or current job, or a travel conflict) caps it at 79, the top of Good fit. Yearly salaries convert to hourly at 2,080 hours a year. A full time role that starts after graduation is not compared with current classes. The logic is deterministic: the same preferences always produce the same scores. See [`src/scoring.js`](src/scoring.js) and [`src/insights.js`](src/insights.js).
 
-### Visual design
+### Visual design and power tools
 
-The interface uses a palette inspired by Handshake AI: lime and aqua as fills under dark text, near black ink for type and primary buttons, white cards on light grey panels, and rounded pill controls. FitCheck keeps its own name, mark and layout and does not copy the Handshake interface. Text colours for score bands and warnings are darker shades chosen to meet WCAG AA contrast, and every state is shown in words as well as colour.
+FitCheck is designed as a working product rather than a landing page. A dark navigation rail holds the workspace views, a sample student switcher and the guided demo. Listings sit in dense rows like a data table, each with a square score tile, a seven part score breakdown bar, normalized hourly pay and days to the deadline, and a KPI strip sums up the whole list. Figures use tabular numbers, controls are square with hairline borders, and Handshake AI's lime and aqua appear only as small accents. FitCheck keeps its own name, mark and layout and does not copy the Handshake interface. Every state is shown in words as well as colour, and all text meets WCAG AA contrast.
+
+- **Command palette:** Ctrl+K (Cmd+K on a Mac) searches listings, sample students, views and actions.
+- **Keyboard shortcuts:** J and K move through listings, S saves, C adds to the comparison, 1 to 7 switch detail tabs, / searches, G then D, T, C or P changes view, ? lists them all.
+- **Export and print:** the comparison exports as a CSV file, and the readiness report and comparison print cleanly.
 
 ## 3. Implementation and testing
 

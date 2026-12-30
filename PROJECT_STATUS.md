@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-29 (version 2: Handshake AI inspired palette and decision intelligence)
+Last updated: 2026-12-30 (version 3: enterprise interface with navigation rail, dense rows, command palette, shortcuts and CSV export)
 
 | Area | Status |
 | --- | --- |
@@ -12,7 +12,7 @@ Last updated: 2026-12-29 (version 2: Handshake AI inspired palette and decision 
 | Preferences with work authorization, current job blocks and live preview | Done |
 | Palette inspired by Handshake AI, independent FitCheck identity, AA contrast | Done, axe scanned |
 | Unit tests (`npm test`) | 53 passing |
-| Browser tests (`npm run test:e2e`, 3 viewports) | Run in CI |
+| Browser tests (`npm run test:e2e`, 3 viewports) | 82 passing in CI and against the live site |
 | GitHub Pages deploy and live verification | See the latest CI run on `main` |
 | Challenge submission | Not submitted. Waiting on Angela's approval of the revised design. |
 
