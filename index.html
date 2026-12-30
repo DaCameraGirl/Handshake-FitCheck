@@ -17,41 +17,51 @@
     <p><strong>Prototype with made-up data.</strong> Handshake FitCheck is an independent feature concept by DaCameraGirl Studios. It is not affiliated with or endorsed by Handshake. Every student, employer, recruiter and listing here is fictional.</p>
   </div>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#discover">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#d4f65a"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#0f1115" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span class="brand-text"><span class="brand-small">Handshake</span> FitCheck</span>
-      </a>
-      <nav class="mainnav" aria-label="Main">
-        <a href="#discover" data-view-link="discover">Discover</a>
-        <a href="#tracker" data-view-link="tracker">Tracker <span class="count" data-count="tracker">0</span></a>
-        <a href="#compare" data-view-link="compare">Compare <span class="count" data-count="compare">0</span></a>
-        <a href="#dismissed" data-view-link="dismissed">Dismissed <span class="count" data-count="dismissed">0</span></a>
-        <a href="#profile" data-view-link="profile">My preferences</a>
-      </nav>
-      <div class="top-actions">
-        <button type="button" class="btn btn-ghost how-btn" data-open-how>How scoring works</button>
-        <button type="button" class="btn btn-primary" id="start-tour">Guided demo</button>
-      </div>
+  <div class="shell">
+  <header class="sidebar">
+    <a class="brand" href="#discover">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0f1115"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#d4f65a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="brand-text"><span class="brand-small">Handshake</span> FitCheck</span>
+    </a>
+    <button type="button" class="cmdk-btn" id="open-cmdk" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Search everything</span><kbd>Ctrl K</kbd></button>
+    <nav class="mainnav" aria-label="Main">
+      <p class="nav-label">Workspace</p>
+      <a href="#discover" data-view-link="discover"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Discover</span></a>
+      <a href="#tracker" data-view-link="tracker"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="4" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="8.5" y="3" width="4" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="3" width="3" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Tracker</span> <span class="count" data-count="tracker">0</span></a>
+      <a href="#compare" data-view-link="compare"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="6.5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="4" width="6.5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Compare</span> <span class="count" data-count="compare">0</span></a>
+      <a href="#dismissed" data-view-link="dismissed"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 8v8h11V8M8 11h4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Dismissed</span> <span class="count" data-count="dismissed">0</span></a>
+      <p class="nav-label">Student</p>
+      <a href="#profile" data-view-link="profile"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 17c1-3.2 3.6-4.8 6.5-4.8s5.5 1.6 6.5 4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>My preferences</span></a>
+    </nav>
+    <div class="student-switch">
+      <label for="student-switch">Sample student</label>
+      <select id="student-switch"></select>
+    </div>
+    <div class="side-actions">
+      <button type="button" class="btn btn-primary btn-block" id="start-tour">Guided demo</button>
+      <button type="button" class="btn btn-ghost btn-block how-btn" data-open-how>How scoring works</button>
+      <button type="button" class="btn btn-ghost btn-block" id="open-keys" aria-keyshortcuts="Shift+Slash">Keyboard shortcuts</button>
     </div>
   </header>
+  <div class="workspace">
 
   <main id="main" tabindex="-1">
     <!-- Discover and Dismissed share the list layout -->
     <section id="view-list" class="view" aria-labelledby="list-heading">
-      <div class="hero">
-        <div class="hero-text">
-          <p class="eyebrow" id="hero-eyebrow">Discover</p>
+      <div class="page-head">
+        <div class="page-title">
+          <p class="crumbs" id="hero-eyebrow">Discover</p>
           <h1 id="list-heading" tabindex="-1">Opportunities that fit you</h1>
           <p class="hero-sub" id="hero-sub"></p>
-          <ul class="hero-stats" id="hero-stats" aria-label="Fit summary"></ul>
         </div>
-        <div class="hero-profile" aria-label="Your current preferences">
-          <p class="hero-student" id="hero-student"></p>
-          <ul class="chips" id="profile-chips"></ul>
+        <div class="page-actions">
           <a class="btn btn-secondary" href="#profile">Edit preferences</a>
         </div>
+      </div>
+      <ul class="kpis" id="hero-stats" aria-label="Fit summary"></ul>
+      <div class="context-bar" aria-label="Your current preferences">
+        <p class="hero-student" id="hero-student"></p>
+        <ul class="chips" id="profile-chips"></ul>
       </div>
 
       <div class="toolbar">
@@ -106,6 +116,7 @@
 
         <div class="results">
           <h2 class="visually-hidden">Results</h2>
+          <div class="list-head" aria-hidden="true"><span>Fit</span><span>Opportunity</span><span>Location</span><span>Pay</span><span>Hours</span><span>Deadline</span><span></span></div>
           <ul class="cards" id="cards" aria-label="Opportunities"></ul>
           <div class="empty" id="empty" hidden></div>
         </div>
@@ -118,9 +129,9 @@
 
     <!-- Tracker -->
     <section id="view-tracker" class="view" aria-labelledby="tracker-heading" hidden>
-      <div class="hero hero-compact">
-        <div class="hero-text">
-          <p class="eyebrow">Tracker</p>
+      <div class="page-head">
+        <div class="page-title">
+          <p class="crumbs">Tracker</p>
           <h1 id="tracker-heading" tabindex="-1">Your application tracker</h1>
           <p class="hero-sub">Move each opportunity from saved to interview. Stages are your own notes and stay in this browser.</p>
         </div>
@@ -130,9 +141,9 @@
 
     <!-- Compare -->
     <section id="view-compare" class="view" aria-labelledby="compare-heading" hidden>
-      <div class="hero hero-compact">
-        <div class="hero-text">
-          <p class="eyebrow">Compare</p>
+      <div class="page-head">
+        <div class="page-title">
+          <p class="crumbs">Compare</p>
           <h1 id="compare-heading" tabindex="-1">Compare side by side</h1>
           <p class="hero-sub">Up to four listings, scored against your current preferences. Pay is normalized only where the posting gives enough detail.</p>
         </div>
@@ -142,9 +153,9 @@
 
     <!-- Preferences -->
     <section id="view-profile" class="view" aria-labelledby="profile-heading" hidden>
-      <div class="hero hero-compact">
-        <div class="hero-text">
-          <p class="eyebrow">My preferences</p>
+      <div class="page-head">
+        <div class="page-title">
+          <p class="crumbs">My preferences</p>
           <h1 id="profile-heading" tabindex="-1">Tell FitCheck what works for you</h1>
           <p class="hero-sub">Scores update the moment you change anything. Your answers stay in this browser only.</p>
         </div>
@@ -275,6 +286,8 @@
       <p>Created by <strong>Angela Hudson Nelson</strong>, Founder &amp; Creator, DaCameraGirl Studios. <a href="https://github.com/DaCameraGirl/Handshake-FitCheck">Source code on GitHub</a></p>
     </div>
   </footer>
+  </div>
+  </div>
 
   <dialog id="detail-dialog" class="dialog dialog-sheet" aria-labelledby="dlg-detail-title">
     <div class="dialog-head">
@@ -308,6 +321,41 @@
       <p>A conflict on degree, major, graduation date or work authorization means you may not be eligible, so the score is capped at 35 however well the rest fits. Work authorization earns no points: it only compares your own answer with the posting's own words.</p>
       <p>Weekly hours and your class and current job times are firm limits. Location, pay and career goals are flexible preferences that only lower the score. A listing that can go past your hour limit, overlaps a class or current job, or leaves too little travel time between them gets a schedule conflict warning and is capped at 79, so it is never shown as a Strong fit.</p>
       <p>A score is a guide to where to spend your time. It does not guarantee an interview or a job.</p>
+    </div>
+  </dialog>
+
+  <dialog id="cmdk" class="dialog cmdk" aria-label="Search everything">
+    <div class="cmdk-input">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <label for="cmdk-q" class="visually-hidden">Search listings, students and actions</label>
+      <input id="cmdk-q" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" autocomplete="off" placeholder="Search listings, students and actions">
+      <kbd>Esc</kbd>
+    </div>
+    <ul id="cmdk-list" class="cmdk-list" role="listbox" aria-label="Results"></ul>
+    <p class="cmdk-foot"><kbd>↑</kbd><kbd>↓</kbd> to move, <kbd>Enter</kbd> to open</p>
+  </dialog>
+
+  <dialog id="keys-dialog" class="dialog" aria-labelledby="keys-title">
+    <div class="dialog-head">
+      <h2 id="keys-title">Keyboard shortcuts</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <table class="keys">
+        <caption class="visually-hidden">Shortcuts</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Ctrl</kbd> <kbd>K</kbd></th><td>Search listings, students and actions</td></tr>
+          <tr><th scope="row"><kbd>/</kbd></th><td>Search the listing table</td></tr>
+          <tr><th scope="row"><kbd>J</kbd> <kbd>K</kbd></th><td>Next or previous listing</td></tr>
+          <tr><th scope="row"><kbd>S</kbd></th><td>Save or unsave the selected listing</td></tr>
+          <tr><th scope="row"><kbd>C</kbd></th><td>Add or remove the selected listing from the comparison</td></tr>
+          <tr><th scope="row"><kbd>1</kbd> to <kbd>7</kbd></th><td>Switch detail tab</td></tr>
+          <tr><th scope="row"><kbd>G</kbd> then <kbd>D</kbd>, <kbd>T</kbd>, <kbd>C</kbd>, <kbd>P</kbd></th><td>Go to Discover, Tracker, Compare or My preferences</td></tr>
+          <tr><th scope="row"><kbd>?</kbd></th><td>Show this list</td></tr>
+        </tbody>
+      </table>
     </div>
   </dialog>
 

@@ -7,9 +7,9 @@ import {
   describePay, describeHours, formatMonth, degreeName,
 } from './scoring.js';
 import { loadState, saveState, sanitizeProfile, defaultState, MAX_COMPARE, STORAGE_KEY } from './store.js';
-import { weeklySchedule, compensation, recruiterQuestions, readinessReport, whatIf, profileDiff, formatDay } from './insights.js';
+import { weeklySchedule, compensation, recruiterQuestions, readinessReport, whatIf, profileDiff, formatDay, daysUntil } from './insights.js';
 import {
-  esc, typeLabel, modeLabel, TABS, statusText, ring, placeText, readinessBadge, detailHtml,
+  esc, typeLabel, modeLabel, TABS, statusText, ring, placeText, readinessBadge, detailHtml, breakdownHtml,
 } from './detail.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -187,21 +187,31 @@ function cardHtml(o) {
   const dismissed = state.dismissed.includes(o.id);
   const comparing = state.compare.includes(o.id);
   const name = `${esc(o.title)} at ${esc(o.employer)}`;
+  const pay = compensation(o);
+  const days = daysUntil(o.deadline);
+  const payCell = pay.status === 'unknown' ? '<strong>Not listed</strong><span>pay</span>'
+    : pay.status === 'unpaid' ? '<strong>Unpaid</strong><span>no pay</span>'
+      : `<strong>${esc(pay.text.hourly)}</strong><span>per hour${o.pay.type === 'annual' ? ', from salary' : ''}</span>`;
+  const dueCell = `<strong>${formatDay(o.deadline).replace(/, \d{4}$/, '')}</strong><span>${days < 0 ? 'closed' : days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}</span>`;
   return `<li class="card${o.id === selectedId ? ' is-selected' : ''}" data-id="${o.id}">
-    ${ring(r)}
+    <div class="card-score">
+      ${ring(r)}
+      <div class="score-meta"><p class="card-band band-text-${r.band.id}">${r.band.label}${stage ? ` <span class="stage-tag">${stageLabel(stage)}</span>` : ''}</p>${breakdownHtml(r)}</div>
+    </div>
     <div class="card-main">
-      <p class="card-band band-text-${r.band.id}">${r.band.label}${stage ? ` <span class="stage-tag">${stageLabel(stage)}</span>` : ''}</p>
       <h3 class="card-title"><button type="button" class="link-btn" data-open="${o.id}" aria-haspopup="${narrow.matches ? 'dialog' : 'false'}">${esc(o.title)}</button></h3>
       <p class="card-emp">${esc(o.employer)} <span aria-hidden="true">·</span> ${typeLabel(o.type)}</p>
       <ul class="meta">
-        <li>${esc(placeText(o))}</li>
-        <li>${esc(describePay(o.pay))}</li>
-        <li>${esc(describeHours(o.hours))}</li>
-        <li>Apply by ${formatDay(o.deadline)}</li>
+        <li class="m-place">${esc(placeText(o))}</li>
+        <li class="m-pay">${esc(describePay(o.pay))}</li>
+        <li class="m-hours">${esc(describeHours(o.hours))}</li>
+        <li class="m-due">Apply by ${formatDay(o.deadline)}</li>
       </ul>
       <p class="card-why">${esc(topReason(r))}</p>
       ${flagsHtml(r)}
     </div>
+    <div class="card-pay" aria-hidden="true">${payCell}</div>
+    <div class="card-due${days < 0 ? ' due-past' : days <= 14 ? ' due-soon' : ''}" aria-hidden="true">${dueCell}</div>
     <div class="card-actions">
       ${dismissed
         ? `<button type="button" class="btn btn-secondary btn-sm" data-restore="${o.id}" aria-label="Restore ${name}">Restore</button>`
@@ -239,7 +249,7 @@ function renderHeroStats(all) {
     ['Schedule conflicts', rs.filter((r) => r.availabilityConflicts.length).length, 'low'],
     ['Missing details', rs.filter((r) => r.missing.length).length, 'partial'],
   ];
-  $('#hero-stats').innerHTML = stats.map(([l, n, b]) => `<li class="stat stat-${b}"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></li>`).join('');
+  $('#hero-stats').innerHTML = stats.map(([l, n, b]) => `<li class="stat stat-${b}"><span class="stat-n">${n}</span><span class="stat-l">${l}</span><span class="stat-bar" aria-hidden="true"><span style="width:${rs.length ? Math.round((n / rs.length) * 100) : 0}%"></span></span></li>`).join('');
 }
 
 function renderList({ keepFocus = false } = {}) {
@@ -511,7 +521,8 @@ function renderCompare() {
   const top = (flag) => (flag ? ' <span class="tag tag-best">Highest</span>' : '');
   const statusCell = (c) => `<span class="chk-inline s-${c.status}"><span class="status-dot s-${c.status}" aria-hidden="true"></span> ${statusText(c)}</span>`;
   const line = (label, fn) => `<tr><th scope="row">${label}</th>${rows.map((x, i) => cell(fn(x, i))).join('')}</tr>`;
-  body.innerHTML = `<div class="table-wrap compare-wrap"><table class="compare">
+  body.innerHTML = `<div class="compare-tools"><p class="hint">${list.length} of ${MAX_COMPARE} listings, scored for ${esc(state.profile.name)}.</p><div class="page-actions"><button type="button" class="btn btn-secondary btn-sm" id="export-csv">Export CSV</button><button type="button" class="btn btn-ghost btn-sm" data-print>Print</button></div></div>
+  <div class="table-wrap compare-wrap"><table class="compare">
     <caption class="visually-hidden">Comparison of ${list.length} listings</caption>
     <thead><tr><td></td>${rows.map(({ o }) => `<th scope="col"><button type="button" class="link-btn" data-open="${o.id}" aria-haspopup="dialog">${esc(o.title)}</button><span class="card-emp">${esc(o.employer)}</span><button type="button" class="btn btn-ghost btn-sm" data-compare="${o.id}" aria-label="Remove ${esc(o.title)} from comparison">Remove</button></th>`).join('')}</tr></thead>
     <tbody>
@@ -714,6 +725,7 @@ function setView(v) {
 }
 function render(opts = {}) {
   renderCounts();
+  syncStudentSwitch();
   if (view === 'profile') { renderPreview(false); syncScenarioButtons(); }
   else if (view === 'tracker') withFocus(renderTracker, opts.keepFocus);
   else if (view === 'compare') withFocus(renderCompare, opts.keepFocus);
@@ -842,6 +854,153 @@ $('#tour-back').addEventListener('click', () => { if (tour.step > 0) { tour.step
 $('#tour-exit').addEventListener('click', endTour);
 $('#tour').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); endTour(); } });
 
+
+/* ---------- Export, print and the student switcher ---------- */
+function csvCell(v) {
+  const t = String(v ?? '');
+  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+export function comparisonCsv(ids) {
+  const head = ['Listing', 'Employer', 'Fit score', 'Band', 'Readiness', ...CHECK_ORDER.map((k) => CHECK_LABELS[k]), 'Hourly pay', 'Weekly pay', 'Yearly pay', 'Weekly hours', 'Where', 'Details listed', 'Questions to ask', 'Apply by'];
+  const rows = ids.map((id) => {
+    const o = byId.get(id);
+    const r = scores.get(id);
+    const pay = compensation(o);
+    const rep = readinessReport(state.profile, o, state.tracker[id], r);
+    const all = [...r.gates, ...r.checks];
+    return [o.title, o.employer, r.score, r.band.label, rep.headline, ...CHECK_ORDER.map((k) => statusText(all.find((c) => c.key === k))),
+      pay.text?.hourly || pay.note, pay.text?.weekly || '', pay.text?.yearly || '', describeHours(o.hours), placeText(o), `${r.confirmedShare}%`,
+      recruiterQuestions(state.profile, o, r).length, o.deadline];
+  });
+  return [`# FitCheck comparison for ${state.profile.name}. Prototype with made-up data.`, head, ...rows].map((r) => (Array.isArray(r) ? r.map(csvCell).join(',') : r)).join('\r\n');
+}
+const CHECK_ORDER = ['authorization', 'degree', 'graduation', 'location', 'pay', 'hours', 'schedule', 'goals'];
+function exportCsv() {
+  const blob = new Blob([comparisonCsv(state.compare)], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fitcheck-comparison.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`Exported ${state.compare.length} listings as a CSV file.`);
+}
+function syncStudentSwitch() {
+  const sel = $('#student-switch');
+  const match = SCENARIOS.find((s) => !profileDiff(state.profile, s.profile).length);
+  sel.innerHTML = (match ? '' : '<option value="">Custom preferences</option>') + SCENARIOS.map((s) => `<option value="${s.id}">${esc(s.profile.name)}, ${esc(s.label.toLowerCase())}</option>`).join('');
+  sel.value = match ? match.id : '';
+}
+
+/* ---------- Command palette ---------- */
+let cmdkItems = [];
+let cmdkIndex = 0;
+function cmdkCandidates(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (text) => words.every((w) => text.toLowerCase().includes(w));
+  const go = [
+    { kind: 'View', label: 'Go to Discover', hint: 'All listings', run: () => navTo('discover') },
+    { kind: 'View', label: 'Go to Tracker', hint: `${Object.keys(state.tracker).length} tracked`, run: () => navTo('tracker') },
+    { kind: 'View', label: 'Go to Compare', hint: `${state.compare.length} picked`, run: () => navTo('compare') },
+    { kind: 'View', label: 'Go to Dismissed', hint: `${state.dismissed.length} dismissed`, run: () => navTo('dismissed') },
+    { kind: 'View', label: 'Go to My preferences', hint: 'Edit what fits you', run: () => navTo('profile') },
+    { kind: 'Action', label: 'Start the guided demo', hint: 'Nine steps', run: () => (tour ? showTourStep() : startTour()) },
+    { kind: 'Action', label: 'How scoring works', hint: 'Weights and caps', run: () => $('#how-dialog').showModal() },
+    { kind: 'Action', label: 'Keyboard shortcuts', hint: 'Press ?', run: () => $('#keys-dialog').showModal() },
+  ];
+  const students = SCENARIOS.map((s) => ({ kind: 'Student', label: `Load ${s.profile.name}`, hint: s.summary, run: () => loadScenario(s.id) }));
+  const listings = OPPORTUNITIES.filter((o) => !state.dismissed.includes(o.id)).map((o) => {
+    const r = scores.get(o.id);
+    return { kind: 'Listing', label: o.title, hint: `${o.employer} · ${r.band.label}`, result: r, search: `${o.title} ${o.employer} ${o.fields.join(' ')} ${o.city || 'remote'}`, run: () => { navTo('discover'); openDetail(o.id, null, 'overview'); } };
+  }).sort((a, b) => b.result.score - a.result.score);
+  const all = [...listings, ...students, ...go];
+  return (words.length ? all.filter((x) => hit(`${x.label} ${x.hint} ${x.search || ''}`)) : [...listings.slice(0, 5), ...go.slice(0, 5), ...students.slice(0, 3)]).slice(0, 14);
+}
+function navTo(v) {
+  if (location.hash !== `#${v}`) location.hash = v;
+  else onRoute();
+}
+function renderCmdk() {
+  const q = $('#cmdk-q').value;
+  cmdkItems = cmdkCandidates(q);
+  cmdkIndex = Math.min(cmdkIndex, Math.max(0, cmdkItems.length - 1));
+  let lastKind = '';
+  $('#cmdk-list').innerHTML = cmdkItems.length ? cmdkItems.map((x, i) => {
+    const group = x.kind !== lastKind ? `<li class="cmdk-group" role="presentation">${x.kind === 'Listing' ? 'Listings' : x.kind === 'Student' ? 'Sample students' : x.kind === 'View' ? 'Go to' : 'Actions'}</li>` : '';
+    lastKind = x.kind;
+    return `${group}<li class="cmdk-item" role="option" id="cmdk-opt-${i}" data-cmdk="${i}" aria-selected="${i === cmdkIndex}">${x.result ? ring(x.result, 'ring-sm') : `<span class="cmdk-kind">${x.kind}</span>`}<span class="cmdk-main"><strong>${esc(x.label)}</strong><span>${esc(x.hint)}</span></span></li>`;
+  }).join('') : '<li class="cmdk-empty" role="presentation">No matches</li>';
+  $('#cmdk-q').setAttribute('aria-activedescendant', cmdkItems.length ? `cmdk-opt-${cmdkIndex}` : '');
+  $(`#cmdk-opt-${cmdkIndex}`)?.scrollIntoView({ block: 'nearest' });
+}
+function openCmdk() {
+  lastTrigger = document.activeElement;
+  const dlg = $('#cmdk');
+  $('#cmdk-q').value = '';
+  cmdkIndex = 0;
+  renderCmdk();
+  if (!dlg.open) dlg.showModal();
+  $('#cmdk-q').focus();
+}
+function runCmdk(i) {
+  const item = cmdkItems[i];
+  if (!item) return;
+  $('#cmdk').close();
+  item.run();
+}
+$('#cmdk-q').addEventListener('input', () => { cmdkIndex = 0; renderCmdk(); });
+$('#cmdk-q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); cmdkIndex = (cmdkIndex + 1) % Math.max(1, cmdkItems.length); renderCmdk(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); cmdkIndex = (cmdkIndex - 1 + cmdkItems.length) % Math.max(1, cmdkItems.length); renderCmdk(); }
+  else if (e.key === 'Enter') { e.preventDefault(); runCmdk(cmdkIndex); }
+});
+$('#cmdk-list').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-cmdk]');
+  if (li) runCmdk(Number(li.dataset.cmdk));
+});
+$('#open-cmdk').addEventListener('click', openCmdk);
+$('#open-keys').addEventListener('click', (e) => { lastTrigger = e.currentTarget; $('#keys-dialog').showModal(); });
+$('#student-switch').addEventListener('change', (e) => { if (e.target.value) loadScenario(e.target.value); });
+
+/* ---------- Keyboard shortcuts ---------- */
+let gPending = 0;
+function moveSelection(step) {
+  if (!['discover', 'dismissed'].includes(view)) return;
+  const ids = $$('#cards > li').map((li) => li.dataset.id);
+  if (!ids.length) return;
+  const i = ids.indexOf(selectedId);
+  const next = ids[Math.min(ids.length - 1, Math.max(0, i + step))] || ids[0];
+  const btn = $(`#cards [data-open="${next}"]`);
+  if (narrow.matches) { btn.focus(); return; }
+  openDetail(next, btn, detailTab);
+  btn.focus({ preventScroll: true });
+  btn.closest('li').scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdk(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (t.closest && (t.closest('input, select, textarea, [contenteditable]') || t.closest('dialog[open]:not(#detail-dialog)'))) return;
+  const k = e.key;
+  if (gPending && Date.now() - gPending < 1200) {
+    gPending = 0;
+    const dest = { d: 'discover', t: 'tracker', c: 'compare', p: 'profile', x: 'dismissed' }[k.toLowerCase()];
+    if (dest) { e.preventDefault(); navTo(dest); }
+    return;
+  }
+  if (k === 'g') { gPending = Date.now(); return; }
+  if (k === '?') { e.preventDefault(); lastTrigger = t; $('#keys-dialog').showModal(); return; }
+  if (k === '/' && ['discover', 'dismissed'].includes(view)) { e.preventDefault(); $('#search').focus(); return; }
+  if (k === 'j') { e.preventDefault(); moveSelection(1); return; }
+  if (k === 'k') { e.preventDefault(); moveSelection(-1); return; }
+  const current = $('#detail-dialog').open ? dialogId : selectedId;
+  if (!current || !['discover', 'dismissed'].includes(view)) return;
+  if (k === 's' && !state.dismissed.includes(current)) { e.preventDefault(); toggleSave(current); }
+  else if (k === 'c' && !state.dismissed.includes(current)) { e.preventDefault(); toggleCompare(current); }
+  else if (/^[1-7]$/.test(k)) { e.preventDefault(); selectTab(TABS[Number(k) - 1].id, false); }
+});
+
 /* ---------- Events ---------- */
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
@@ -859,6 +1018,8 @@ document.addEventListener('click', (e) => {
   else if ('wiApply' in t.dataset) applyDraft();
   else if ('wiReset' in t.dataset) discardDraft();
   else if (t.dataset.scenario) loadScenario(t.dataset.scenario);
+  else if (t.id === 'export-csv') exportCsv();
+  else if ('print' in t.dataset) window.print();
   else if (t.id === 'compare-clear') { const before = [...state.compare]; state.compare = []; persist(); render(); toast('Comparison cleared.', () => { state.compare = before; persist(); render(); }); }
   else if ('clearFilters' in t.dataset || t.id === 'clear-filters') clearFilters();
   else if ('openHow' in t.dataset) { lastTrigger = t; $('#how-dialog').showModal(); }
