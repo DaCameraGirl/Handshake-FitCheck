@@ -134,7 +134,7 @@ Employers' public job boards            Handshake AI Fellowship public pages
 ## Test evidence
 
 - `npm test`: 54 unit tests for every check, both caps, the authorization gate, schedule and travel conflicts, readiness, comparison, What if, storage repair and missing deadlines.
-- `npm run test:e2e`: 143 browser tests at desktop, tablet and phone sizes, covering both real posting mode (with a fixed sample dataset) and demo listings: preference editing that rescores at once, save, compare, dismiss and restore, the tracker and closed postings, carried over and merged postings, Apply links, keyboard use, axe WCAG 2.1 AA scans in light and dark themes, layout overflow and zero console errors.
+- `npm run test:e2e`: 140 browser tests at desktop, tablet and phone sizes, covering both real posting mode (with a fixed sample dataset) and demo listings: preference editing that rescores at once, save, compare, dismiss and restore, the tracker and closed postings, carried over and merged postings, Apply links, keyboard use, axe WCAG 2.1 AA scans in light and dark themes, layout overflow and zero console errors.
 - An `@real` check runs on the freshly fetched postings and again on production, confirming at least 12 real postings, an Apply link on each and no dead links among those checked.
 - After every deploy, GitHub Actions runs the whole browser suite again against https://dacameragirl.github.io/Handshake-FitCheck/.
 - Hand checks against original postings (Dec 30, 2026): Verkada (hourly pay, 40 hours a week, on site, weekday schedule), Pinterest (monthly pay, remote), Roblox (hourly pay, on site three days), Scale AI (graduation window Fall 2027 to Spring 2028) and Palantir (graduating in 2028, on site).
