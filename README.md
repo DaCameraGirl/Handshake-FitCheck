@@ -3,7 +3,9 @@
 **Real postings, sample students.** Handshake FitCheck is an independent feature concept, created for the "Build Your Take on a Handshake Feature" challenge. It is not a Handshake product and is not affiliated with or endorsed by Handshake. It scores real, currently open early career postings from employers' own public job boards, plus the Handshake AI Fellowship from Handshake's public pages, against six fictional sample students. Each listing links to its own application page and shows its source and when it was last verified.
 
 - **Live prototype:** https://dacameragirl.github.io/Handshake-FitCheck/
-- **Creator:** Angela Hudson Nelson, Founder & Creator, DaCameraGirl Studios
+- **Creator:** DaCameraGirl Studios (Angela Hudson Nelson, Founder & Creator)
+- **Walkthrough on real postings:** https://dacameragirl.github.io/Handshake-FitCheck/media/fitcheck-walkthrough.mp4
+- **Submission package:** [`docs/SUBMISSION.md`](docs/SUBMISSION.md)
 - **Guided demo:** select **Guided demo** in the side rail for a ten step walk on the fictional demo listings from discovery to an informed application decision.
 - **Demo video and screenshots:** https://dacameragirl.github.io/Handshake-FitCheck/media/fitcheck-demo.mp4, recorded by CI from the live build, with screenshots in the same folder
 
@@ -98,6 +100,44 @@ scripts/            Local static server, static checks, posting fetcher, media c
 - GitHub Actions runs all of this on every push and pull request, fetches real postings, publishes `main` to GitHub Pages, then runs the browser suite again against the live URL. A daily schedule refreshes the postings the same way.
 
 Accessibility work includes a skip link, landmark regions, labelled controls, the ARIA tabs pattern with arrow, Home and End keys, `aria-pressed` toggles, polite live regions for result counts and score updates, native dialogs with Escape and focus return, a non modal guided demo that Escape closes, visible focus rings and AA colour contrast.
+
+## Architecture, data sources and refresh
+
+```
+Employers' public job boards            Handshake AI Fellowship public pages
+(Greenhouse and Lever open APIs)        (program page and Help Center)
+              \                              /
+        scripts/fetch-listings.mjs  (runs in GitHub Actions only)
+        reads the published dataset first, keeps only stated facts,
+        merges duplicates, carries over boards that are down
+                          |
+                     src/live.js  (static file on GitHub Pages)
+                          |
+   Browser: src/data.js picks real postings or demo listings
+            src/scoring.js and src/insights.js score each one by fixed rules
+            src/app.js and src/detail.js render; state stays in localStorage
+```
+
+- **Data sources:** about 40 employers' own public Greenhouse and Lever job boards, filtered to open early career roles in the United States (at most 4 new roles per employer, 60 new in all), plus the Handshake AI Fellowship built only from Handshake's public pages. No Handshake data, signed in pages, private project information or personal student information is read or stored.
+- **Only stated facts:** pay, degree, graduation window, sponsorship, work mode, weekly hours and weekday schedules are read from each posting's own wording, and graduation windows and schedules are quoted. Anything not stated is null and shows as Not listed. Nothing is guessed.
+- **Refresh:** the deploy job fetches postings on every release of `main` and on a daily schedule (11:00 UTC, 6 AM Eastern, `.github/workflows/ci.yml`). It first downloads the dataset now on the live site. A board that cannot be reached keeps its last verified postings, marked as carried over with their own verified time. A posting counts as closed only when its own board was read and no longer lists it. Postings already on the site stay while they are open. The same role at several locations appears once with links to the others, and saved items follow the merge. A saved posting that closes stays named in the tracker under No longer posted. If the fetch fails outright, the deploy stops and the last published site stays live.
+- **Attribution:** every real listing shows its source and last verified time and links straight to its own application page in a new tab.
+
+## Known limitations
+
+- Most postings do not state weekly hours, shift times or a deadline, so those read Not listed and count as half points. Pay is stated on roughly three in four postings.
+- Wording is read with fixed patterns, not a language model, so an unusual phrasing can be missed. A missed fact shows as Not listed, never as a wrong conflict, and graduation windows and schedules are quoted so a student can check them.
+- A board that is down keeps its last verified postings until it is back, which can show a posting that closed in the meantime. Those listings say so.
+- GitHub pauses scheduled workflows in a repository with no activity for 60 days. A push or a manual run of the workflow turns the daily refresh back on.
+- Students are fictional samples, and nothing is sent to employers. Applying happens on the employer's own site.
+
+## Test evidence
+
+- `npm test`: 54 unit tests for every check, both caps, the authorization gate, schedule and travel conflicts, readiness, comparison, What if, storage repair and missing deadlines.
+- `npm run test:e2e`: 140 browser tests at desktop, tablet and phone sizes, covering both real posting mode (with a fixed sample dataset) and demo listings: preference editing that rescores at once, save, compare, dismiss and restore, the tracker and closed postings, carried over and merged postings, Apply links, keyboard use, axe WCAG 2.1 AA scans in light and dark themes, layout overflow and zero console errors.
+- An `@real` check runs on the freshly fetched postings and again on production, confirming at least 12 real postings, an Apply link on each and no dead links among those checked.
+- After every deploy, GitHub Actions runs the whole browser suite again against https://dacameragirl.github.io/Handshake-FitCheck/.
+- Hand checks against original postings (Dec 30, 2026): Verkada (hourly pay, 40 hours a week, on site, weekday schedule), Pinterest (monthly pay, remote), Roblox (hourly pay, on site three days), Scale AI (graduation window Fall 2027 to Spring 2028) and Palantir (graduating in 2028, on site).
 
 ## 4. How AI was used
 

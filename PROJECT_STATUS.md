@@ -12,10 +12,11 @@ Last updated: 2026-12-30 (version 5: real public postings with direct apply link
 | Preferences with work authorization, current job blocks and live preview | Done |
 | Palette inspired by Handshake AI, independent FitCheck identity, AA contrast | Done, axe scanned |
 | Real postings: fetcher, Not listed for missing facts, source and last verified, closed posting handling, daily refresh | Done, unit and browser tested |
+| Refresh reliability: carry over boards that are down, no false closures, duplicates merged, saved items follow merges | Done, browser tested |
 | Unit tests (`npm test`) | 54 passing |
 | Browser tests (`npm run test:e2e`, 3 viewports) | 125 passing in CI, plus the `@real` check on fetched postings and on the live site (128 in the live run) |
 | GitHub Pages deploy and live verification | See the latest CI run on `main` |
-| Challenge submission | Not submitted. Waiting on Angela's approval of the revised design. |
+| Challenge submission | Package ready in `docs/SUBMISSION.md`. Not submitted. Waiting on Angela's approval. |
 
 ## Checkpoint
 

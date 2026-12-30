@@ -171,7 +171,7 @@ function overviewTab(ctx, o, r, idPrefix) {
       ${fact('Location', o.real ? `${o.location || 'Not listed'}${o.workMode ? `. ${modeLabel(o.workMode)}` : '. Work mode not listed'}` : o.workMode === 'remote' ? 'Remote' : o.workMode ? `${modeLabel(o.workMode)} in ${o.city}` : 'Not listed')}
       ${fact('Pay', !o.pay && o.notes?.pay ? o.notes.pay : describePay(o.pay))}
       ${fact('Hours', !o.hours && o.notes?.hours ? o.notes.hours : describeHours(o.hours))}
-      ${fact('Schedule', sch)}
+      ${fact('Schedule', o.scheduleStated ? `The posting says: "${o.scheduleStated}"` : sch)}
       ${fact('Degree', !o.degree && o.notes?.degree ? o.notes.degree : degree)}
       ${fact('Graduation window', o.gradStated ? `The posting says: "${o.gradStated}"` : o.grad ? `${formatMonth(o.grad.from)} to ${formatMonth(o.grad.to)}` : 'Not listed')}
       ${fact('Visa sponsorship', o.workAuth === 'any' ? 'Offered' : o.workAuth === 'no-sponsorship' ? 'Not offered' : o.notes?.authorization || 'Not listed')}
