@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Handshake FitCheck: job fit prototype</title>
-  <meta name="description" content="Handshake FitCheck is an independent feature concept that shows students, before they apply, whether an opportunity fits their degree, graduation date, schedule, work authorization, pay and goals. Prototype with made-up data.">
+  <meta name="description" content="Handshake FitCheck is an independent feature concept that shows students, before they apply, whether an opportunity fits their degree, graduation date, schedule, work authorization, pay and goals. Real public job postings scored against fictional sample students.">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -14,7 +14,7 @@
   <a class="skip-link" href="#main">Skip to main content</a>
 
   <div class="proto-banner" role="region" aria-label="Prototype notice">
-    <p><strong>Prototype with made-up data.</strong> Handshake FitCheck is an independent feature concept by DaCameraGirl Studios. It is not affiliated with or endorsed by Handshake. Every student, employer, recruiter and listing here is fictional.</p>
+    <p id="proto-text"><strong>Prototype with made-up data.</strong> Handshake FitCheck is an independent feature concept by DaCameraGirl Studios. It is not affiliated with or endorsed by Handshake. Every student, employer, recruiter and listing here is fictional.</p>
   </div>
 
   <div class="shell">
@@ -41,6 +41,7 @@
     <div class="side-actions">
       <button type="button" class="btn btn-primary btn-block" id="start-tour">Guided demo</button>
       <button type="button" class="btn btn-ghost btn-block how-btn" data-open-how>How scoring works</button>
+      <button type="button" class="btn btn-ghost btn-block" id="data-toggle" hidden>Show real postings</button>
       <button type="button" class="btn btn-ghost btn-block" id="theme-toggle" aria-pressed="false">Dark theme</button>
       <button type="button" class="btn btn-ghost btn-block" id="open-keys" aria-keyshortcuts="Shift+Slash">Keyboard shortcuts</button>
     </div>
@@ -311,7 +312,7 @@
   <footer class="footer">
     <p class="statusbar" id="statusbar"></p>
     <div class="footer-inner">
-      <p><strong>Handshake FitCheck</strong> is an independent feature concept and a prototype with made-up data. It is not a Handshake product. A fit score is a guide to help you decide where to spend your time. It never guarantees an interview, an offer or employment.</p>
+      <p><strong>Handshake FitCheck</strong> is an independent feature concept and a prototype. Listings are real public job postings, or clearly marked demo listings. Every student is fictional. It is not a Handshake product. A fit score is a guide to help you decide where to spend your time. It never guarantees an interview, an offer or employment.</p>
       <p>Created by <strong>Angela Hudson Nelson</strong>, Founder &amp; Creator, DaCameraGirl Studios. <a href="https://github.com/DaCameraGirl/Handshake-FitCheck">Source code on GitHub</a></p>
     </div>
   </footer>

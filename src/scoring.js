@@ -32,6 +32,7 @@ export function monthIndex(ym) {
   return y * 12 + (m - 1);
 }
 export function formatMonth(ym) {
+  if (!ym) return 'Not listed';
   const [y, m] = String(ym).split('-').map(Number);
   return `${MONTHS[m - 1]} ${y}`;
 }
@@ -134,6 +135,7 @@ export function checkLocation(p, o) {
     return check('location', 'conflict', `This role is ${modeLabel}. You asked for ${wanted}.`);
   }
   if (o.workMode === 'remote') return check('location', 'match', 'Fully remote, which you accept.');
+  if (!o.city) return check('location', 'unknown', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)}, but the posting does not name a city.`);
   if (o.city === p.city) return check('location', 'match', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}, your home city.`);
   if (p.willingToRelocate) return check('location', 'partial', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}. You said you would relocate.`);
   return check('location', 'conflict', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}, and you are not open to relocating from ${p.city}.`);
@@ -282,7 +284,7 @@ const payKey = (o) => {
 export const SORTS = {
   fit: { label: 'Best fit', cmp: (a, b, s) => s.get(b.id).score - s.get(a.id).score || a.title.localeCompare(b.title) },
   pay: { label: 'Highest pay', cmp: (a, b, s) => payKey(b) - payKey(a) || s.get(b.id).score - s.get(a.id).score },
-  deadline: { label: 'Deadline soonest', cmp: (a, b) => a.deadline.localeCompare(b.deadline) || a.title.localeCompare(b.title) },
+  deadline: { label: 'Deadline soonest', cmp: (a, b) => (a.deadline ? 0 : 1) - (b.deadline ? 0 : 1) || String(a.deadline).localeCompare(String(b.deadline)) || a.title.localeCompare(b.title) },
   title: { label: 'Title A to Z', cmp: (a, b) => a.title.localeCompare(b.title) },
   newest: { label: 'Newest posted', cmp: (a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title) },
 };

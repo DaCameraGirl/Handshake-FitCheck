@@ -1,6 +1,6 @@
 // HTML builders for the opportunity detail panel and its tabs. Every value that comes from
 // data or from the student is escaped. Builders return strings, app.js wires the events.
-import { OPPORTUNITY_TYPES, WORK_MODES, DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, TRACKER_STAGES, DEMO_DATE } from './data.js';
+import { OPPORTUNITY_TYPES, WORK_MODES, DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, TRACKER_STAGES, DEMO_DATE, IS_LIVE } from './data.js';
 import { describePay, describeHours, formatMonth, degreeName, ELIGIBILITY_CAP, AVAILABILITY_CAP, CREDIT } from './scoring.js';
 import { weeklySchedule, eligibilityAnalysis, compensation, recruiterQuestions, readinessReport, formatDay } from './insights.js';
 
@@ -38,7 +38,24 @@ export function breakdownHtml(r, large = false) {
 }
 
 export function placeText(o) {
-  return o.workMode === 'remote' ? 'Remote' : o.workMode ? `${modeLabel(o.workMode)}, ${o.city}` : 'Work mode not listed';
+  if (o.workMode === 'remote') return 'Remote';
+  if (o.workMode) return o.city ? `${modeLabel(o.workMode)}, ${o.city}` : modeLabel(o.workMode);
+  return o.city ? `${o.city}, work mode not listed` : 'Work mode not listed';
+}
+
+/** When a date and time was, in the visitor's own time zone. */
+export function verifiedText(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? 'Not recorded' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+/** The source line and apply link a real posting carries. Empty for demo listings. */
+export function sourceHtml(o) {
+  if (!o.real) return '';
+  return `<div class="source-line">
+    <a class="btn btn-primary btn-sm apply-link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Apply on ${esc(o.employer)}'s site<span class="visually-hidden"> (opens in a new tab)</span></a>
+    <p class="hint">Source: ${esc(o.source)}. Last verified ${esc(verifiedText(o.verifiedAt))}. Details the posting does not state show as Not listed.</p>
+  </div>`;
 }
 
 const LEVEL_TONE = { ready: 'good', tradeoffs: 'info', questions: 'warn', resolve: 'danger', 'not-recommended': 'danger' };
@@ -57,9 +74,10 @@ export function detailHtml(ctx, o, idPrefix, tab) {
     questions: questionsTab, readiness: readinessTab, whatif: whatIfTab,
   }[tab](ctx, o, r, idPrefix);
   return `<article class="detail" data-detail="${o.id}">
-    <p class="eyebrow">${typeLabel(o.type)} <span aria-hidden="true">·</span> Posted ${formatDay(o.posted)}</p>
+    <p class="eyebrow">${typeLabel(o.type)} <span aria-hidden="true">·</span> Posted ${formatDay(o.posted)}${o.real ? ' <span aria-hidden="true">·</span> Real posting' : ''}</p>
     <h2 id="${idPrefix}-title" tabindex="-1">${esc(o.title)}</h2>
-    <p class="detail-emp">${esc(o.employer)} <span aria-hidden="true">·</span> Recruiter: ${esc(o.recruiter)}</p>
+    <p class="detail-emp">${esc(o.employer)}${o.recruiter ? ` <span aria-hidden="true">·</span> Recruiter: ${esc(o.recruiter)}` : o.team ? ` <span aria-hidden="true">·</span> ${esc(o.team)}` : ''}</p>
+    ${sourceHtml(o)}
     <div class="tabs" role="tablist" aria-label="Details for ${esc(o.title)}">${tabs}</div>
     <div class="tab-panel" role="tabpanel" id="${idPrefix}-panel" aria-labelledby="${idPrefix}-tab-${tab}" tabindex="0">${body}</div>
     ${actionsHtml(ctx, o)}
@@ -142,14 +160,15 @@ function overviewTab(ctx, o, r, idPrefix) {
     <ul class="checks">${[...r.gates, ...r.checks].map(checkRow).join('')}</ul>
     ${missing}
     <h3 class="section-title">About the role</h3>
-    <p>${esc(o.summary)}</p>
+    <p>${esc(o.summary)}${o.real ? ' <span class="hint">(excerpt from the posting)</span>' : ''}</p>
     <dl class="facts">
-      ${fact('Location', o.workMode === 'remote' ? 'Remote' : o.workMode ? `${modeLabel(o.workMode)} in ${o.city}` : 'Not listed')}
+      ${fact('Location', o.real ? `${o.location || 'Not listed'}${o.workMode ? `. ${modeLabel(o.workMode)}` : '. Work mode not listed'}` : o.workMode === 'remote' ? 'Remote' : o.workMode ? `${modeLabel(o.workMode)} in ${o.city}` : 'Not listed')}
       ${fact('Pay', describePay(o.pay))}
       ${fact('Hours', describeHours(o.hours))}
       ${fact('Schedule', sch)}
       ${fact('Degree', degree)}
-      ${fact('Graduation window', o.grad ? `${formatMonth(o.grad.from)} to ${formatMonth(o.grad.to)}` : 'Not listed')}
+      ${fact('Graduation window', o.gradStated ? `The posting says: "${o.gradStated}"` : o.grad ? `${formatMonth(o.grad.from)} to ${formatMonth(o.grad.to)}` : 'Not listed')}
+      ${fact('Visa sponsorship', o.workAuth === 'any' ? 'Offered' : o.workAuth === 'no-sponsorship' ? 'Not offered' : 'Not listed')}
       ${fact('Starts', formatMonth(o.start))}
       ${fact('Apply by', formatDay(o.deadline))}
     </dl>`;
@@ -244,10 +263,10 @@ function payTab(ctx, o, r) {
 function questionsTab(ctx, o, r) {
   const qs = recruiterQuestions(ctx.profile, o, r);
   if (!qs.length) return '<p class="callout callout-good">The posting answers everything FitCheck checks, so there is nothing missing to ask about.</p>';
-  return `<p>These come only from details the posting leaves out or leaves unclear. Untick any you do not need, then copy them into your own message to ${esc(o.recruiter)}.</p>
+  return `<p>These come only from details the posting leaves out or leaves unclear. Untick any you do not need, then copy them into your own message to ${o.recruiter ? esc(o.recruiter) : `the ${esc(o.employer)} recruiting team`}.</p>
     <ul class="questions">${qs.map((q, i) => `<li><label class="check"><input type="checkbox" data-question="${o.id}" value="${i}" ${q.required ? 'checked' : ''}> <span><strong>${esc(q.question)}</strong><span class="q-why">${q.required ? '' : 'Optional. '}${esc(q.why)}</span></span></label></li>`).join('')}</ul>
     <button type="button" class="btn btn-secondary" data-copy-questions="${o.id}">Copy selected questions</button>
-    <p class="hint">FitCheck does not send anything. Recruiter names are fictional.</p>`;
+    <p class="hint">FitCheck does not send anything.${o.real ? '' : ' Recruiter names are fictional.'}</p>`;
 }
 
 /* ---------- Readiness ---------- */

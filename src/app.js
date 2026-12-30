@@ -1,6 +1,7 @@
 import {
   OPPORTUNITIES, OPPORTUNITY_TYPES, WORK_MODES, DEGREE_LEVELS, MAJORS, CAREER_FIELDS, CITIES,
   DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, SAMPLE_PROFILE, SCENARIOS, AUTHORIZATION, TRACKER_STAGES,
+  IS_LIVE, LIVE_AVAILABLE, LIVE_META, DATA_KEY,
 } from './data.js';
 import {
   scoreAll, selectOpportunities, SORTS, DEFAULT_FILTERS, WEIGHTS, CHECK_LABELS, ELIGIBILITY_KEYS,
@@ -9,7 +10,7 @@ import {
 import { loadState, saveState, sanitizeProfile, defaultState, MAX_COMPARE, STORAGE_KEY } from './store.js';
 import { weeklySchedule, compensation, recruiterQuestions, readinessReport, whatIf, profileDiff, formatDay, daysUntil } from './insights.js';
 import {
-  esc, typeLabel, modeLabel, TABS, statusText, ring, placeText, readinessBadge, detailHtml, breakdownHtml,
+  esc, typeLabel, modeLabel, TABS, statusText, ring, placeText, readinessBadge, detailHtml, breakdownHtml, verifiedText,
 } from './detail.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -20,6 +21,9 @@ const narrow = window.matchMedia('(max-width: 1099px)');
 const copyOf = (o) => JSON.parse(JSON.stringify(o));
 
 let state = loadState();
+// Postings that closed since the last visit drop out of comparison and dismissed lists. Tracked ones stay, marked closed.
+state.compare = state.compare.filter((id) => byId.has(id));
+state.dismissed = state.dismissed.filter((id) => byId.has(id));
 if (!SORTS[state.sort]) state.sort = 'fit';
 let scores;
 let filters = copyOf(DEFAULT_FILTERS);
@@ -38,7 +42,14 @@ let draftScores;
 let draftImpact = [];
 
 function persist() {
-  if (!tour) saveState(state);
+  if (tour) return;
+  state.snap = state.snap || {};
+  for (const id of Object.keys(state.tracker)) {
+    const o = byId.get(id);
+    if (o) state.snap[id] = { title: o.title, employer: o.employer };
+  }
+  for (const id of Object.keys(state.snap)) if (!state.tracker[id]) delete state.snap[id];
+  saveState(state);
 }
 let lastScoreMs = 0;
 function recompute() {
@@ -196,7 +207,8 @@ function cardHtml(o) {
   const payCell = pay.status === 'unknown' ? '<strong>Not listed</strong><span>pay</span>'
     : pay.status === 'unpaid' ? '<strong>Unpaid</strong><span>no pay</span>'
       : `<strong>${esc(pay.text.hourly)}</strong><span>per hour${o.pay.type === 'annual' ? ', from salary' : ''}</span>`;
-  const dueCell = `<strong>${formatDay(o.deadline).replace(/, \d{4}$/, '')}</strong><span>${days < 0 ? 'closed' : days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}</span>`;
+  const dueCell = days === null ? '<strong>Not listed</strong><span>deadline</span>'
+    : `<strong>${formatDay(o.deadline).replace(/, \d{4}$/, '')}</strong><span>${days < 0 ? 'closed' : days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}</span>`;
   return `<li class="card${o.id === selectedId ? ' is-selected' : ''}${bulk.has(o.id) ? ' is-checked' : ''}" data-id="${o.id}">
     <label class="row-check"><input type="checkbox" data-select="${o.id}"${bulk.has(o.id) ? ' checked' : ''}><span class="visually-hidden">Select ${name}</span></label>
     <div class="card-score">
@@ -210,19 +222,20 @@ function cardHtml(o) {
         <li class="m-place">${esc(placeText(o))}</li>
         <li class="m-pay">${esc(describePay(o.pay))}</li>
         <li class="m-hours">${esc(describeHours(o.hours))}</li>
-        <li class="m-due">Apply by ${formatDay(o.deadline)}</li>
+        <li class="m-due">${o.deadline ? `Apply by ${formatDay(o.deadline)}` : 'Deadline not listed'}</li>
       </ul>
       <p class="card-why">${esc(topReason(r))}</p>
       ${flagsHtml(r)}
     </div>
     <div class="card-pay" aria-hidden="true">${payCell}</div>
-    <div class="card-due${days < 0 ? ' due-past' : days <= 14 ? ' due-soon' : ''}" aria-hidden="true">${dueCell}</div>
+    <div class="card-due${days === null ? ' due-none' : days < 0 ? ' due-past' : days <= 14 ? ' due-soon' : ''}" aria-hidden="true">${dueCell}</div>
     <div class="card-actions">
       ${dismissed
         ? `<button type="button" class="btn btn-secondary btn-sm" data-restore="${o.id}" aria-label="Restore ${name}">Restore</button>`
         : `<button type="button" class="btn btn-sm ${stage ? 'btn-saved' : 'btn-secondary'}" data-save="${o.id}" aria-pressed="${Boolean(stage)}" aria-label="${stage ? 'Saved' : 'Save'} ${name}">${stage ? 'Saved' : 'Save'}</button>
            <button type="button" class="btn btn-ghost btn-sm" data-compare="${o.id}" aria-pressed="${comparing}" aria-label="${comparing ? 'Comparing' : 'Compare'} ${name}">${comparing ? 'Comparing' : 'Compare'}</button>
            <button type="button" class="btn btn-ghost btn-sm" data-dismiss="${o.id}" aria-label="Dismiss ${name}">Dismiss</button>`}
+      ${o.real ? `<a class="btn btn-ghost btn-sm apply-link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer" aria-label="Apply on ${esc(o.employer)}'s site for ${esc(o.title)}, opens in a new tab">Apply</a>` : ''}
     </div>
   </li>`;
 }
@@ -392,12 +405,15 @@ async function copyText(text, okMsg) {
   }
   toast(ok ? okMsg : 'Copy is blocked in this browser.');
 }
-const FOOTER = 'Prototype with made-up data. A fit score is not a guarantee of an interview or offer.';
+const FOOTER = IS_LIVE
+  ? 'FitCheck prototype. Real posting, sample student. A fit score is not a guarantee of an interview or offer.'
+  : 'Prototype with made-up data. A fit score is not a guarantee of an interview or offer.';
+const listingNote = (o) => (o.real ? `real posting: ${o.url}` : 'fictional listing');
 function copySummary(id) {
   const o = byId.get(id);
   const r = scores.get(id);
   copyText([
-    `${o.title} at ${o.employer} (fictional listing)`,
+    `${o.title} at ${o.employer} (${listingNote(o)})`,
     `FitCheck score: ${r.score}/100, ${r.band.label}`,
     ...[...r.gates, ...r.checks].map((c) => `- ${c.label}: ${statusText(c)}. ${c.detail}`),
     FOOTER,
@@ -409,7 +425,7 @@ function copyQuestions(id, root) {
   const picked = $$(`[data-question="${id}"]:checked`, root).map((i) => qs[Number(i.value)]).filter(Boolean);
   if (!picked.length) { toast('Tick at least one question to copy.'); return; }
   copyText([
-    `Hi ${o.recruiter.split(' ')[0]},`,
+    o.recruiter ? `Hi ${o.recruiter.split(' ')[0]},` : 'Hello,',
     '',
     `I am interested in the ${o.title} role at ${o.employer}. Before I apply, could you help with a few questions?`,
     '',
@@ -423,7 +439,7 @@ function copyReport(id) {
   const o = byId.get(id);
   const rep = readinessReport(state.profile, o, state.tracker[id], scores.get(id));
   copyText([
-    `Application readiness: ${o.title} at ${o.employer} (fictional listing)`,
+    `Application readiness: ${o.title} at ${o.employer} (${listingNote(o)})`,
     rep.headline,
     ...rep.steps.map((s, i) => `${i + 1}. ${s.text}`),
     FOOTER,
@@ -476,14 +492,30 @@ function toggleDraftClass(slot) {
 }
 
 /* ---------- Tracker view ---------- */
+function closedHtml() {
+  const gone = Object.keys(state.tracker).filter((id) => !byId.has(id));
+  if (!gone.length) return '';
+  return `<section class="callout callout-warn closed-list" aria-labelledby="closed-head">
+    <h2 id="closed-head">No longer posted <span class="count">${gone.length}</span></h2>
+    <p>These were taken down by the employer or closed since you saved them, so FitCheck can no longer score them.</p>
+    <ul>${gone.map((id) => {
+      const s = state.snap?.[id];
+      return `<li><span><strong>${esc(s?.title || 'A saved posting')}</strong>${s?.employer ? ` at ${esc(s.employer)}` : ''}. Was in ${esc(stageLabel(state.tracker[id]))}.</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-forget="${esc(id)}" aria-label="Remove ${esc(s?.title || 'this posting')} from your tracker">Remove</button></li>`;
+    }).join('')}</ul></section>`;
+}
 function renderTracker() {
   const ids = Object.keys(state.tracker).filter((id) => byId.has(id));
   const board = $('#tracker-board');
+  if (!ids.length && closedHtml()) {
+    board.innerHTML = closedHtml();
+    return;
+  }
   if (!ids.length) {
     board.innerHTML = '<div class="empty"><h3>Nothing tracked yet</h3><p>Select Save on any opportunity to start tracking it. Then move it through Researching, Ready to apply, Applied and Interview.</p><a class="btn btn-secondary" href="#discover">Browse opportunities</a></div>';
     return;
   }
-  board.innerHTML = TRACKER_STAGES.map((s) => {
+  board.innerHTML = closedHtml() + TRACKER_STAGES.map((s) => {
     const items = ids.filter((id) => state.tracker[id] === s.id).map((id) => byId.get(id)).sort((a, b) => scores.get(b.id).score - scores.get(a.id).score);
     return `<section class="column" id="stage-${s.id}" aria-labelledby="col-${s.id}">
       <h2 id="col-${s.id}">${s.label} <span class="count">${items.length}</span></h2>
@@ -492,7 +524,7 @@ function renderTracker() {
         const rep = readinessReport(state.profile, o, s.id, r);
         return `<li class="tcard">
           <div class="tcard-head">${ring(r, 'ring-sm')}<div><h3><button type="button" class="link-btn" data-open="${o.id}" data-open-tab="readiness" aria-haspopup="dialog">${esc(o.title)}</button></h3><p class="card-emp">${esc(o.employer)}</p></div></div>
-          <p>${readinessBadge(rep.level)} <span class="hint">Apply by ${formatDay(o.deadline)}</span></p>
+          <p>${readinessBadge(rep.level)} <span class="hint">${o.deadline ? `Apply by ${formatDay(o.deadline)}` : 'Deadline not listed'}</span></p>
           <p class="tcard-next">${esc((rep.steps.find((x) => x.kind !== 'optional') || rep.steps[0])?.text || '')}</p>
           <label class="visually-hidden" for="tstage-${o.id}">Stage for ${esc(o.title)}</label>
           <select id="tstage-${o.id}" data-stage="${o.id}">
@@ -821,7 +853,14 @@ const TOUR_STEPS = [
     run: () => { detailTab = 'overview'; loadScenario('international', { quiet: true }); go('discover'); },
   },
 ];
+const TOUR_FLAG = 'fitcheck:tour';
 function startTour() {
+  // The guided demo walks through the fictional demo listings, so it runs there and comes back afterwards.
+  if (IS_LIVE) {
+    try { sessionStorage.setItem(TOUR_FLAG, 'from-live'); } catch { /* private mode */ }
+    location.href = `${location.pathname}?data=demo#discover`;
+    return;
+  }
   tour = { step: 0, snapshot: copyOf({ profile: state.profile, tracker: state.tracker, dismissed: state.dismissed, compare: state.compare, scenario: state.scenario }), filters: copyOf(filters), hash: location.hash };
   filters = copyOf(DEFAULT_FILTERS);
   syncFilterInputs();
@@ -860,6 +899,9 @@ function endTour() {
   else onRoute();
   $('#start-tour').focus();
   toast('Demo finished. Your own preferences and tracker are back.');
+  let back = null;
+  try { back = sessionStorage.getItem(TOUR_FLAG); sessionStorage.removeItem(TOUR_FLAG); } catch { /* private mode */ }
+  if (back === 'from-live') location.href = `${location.pathname}?data=live#discover`;
 }
 $('#start-tour').addEventListener('click', () => (tour ? showTourStep() : startTour()));
 $('#tour-next').addEventListener('click', () => {
@@ -933,20 +975,22 @@ function renderInsights() {
     </div>
     ${unpaid.length ? `<p class="hint">Not on the chart, pay not listed or unpaid: ${unpaid.map((x) => esc(x.o.title)).join(', ')}.</p>` : ''}</section>`;
 
-  const buckets = [['Closes within 14 days', 0, 14], ['15 to 30 days', 15, 30], ['31 to 60 days', 31, 60], ['Later', 61, 9999]];
+  const buckets = [['Closes within 14 days', 0, 14], ['15 to 30 days', 15, 30], ['31 to 60 days', 31, 60], ['Later', 61, 9999], ['Deadline not listed', null, null]];
   const runway = `<section class="ipanel" aria-labelledby="in-run"><h2 id="in-run">Deadline runway</h2>
     ${buckets.map(([label, lo, hi]) => {
-      const items = rs.filter((x) => { const d = daysUntil(x.o.deadline); return d >= lo && d <= hi; }).sort((a, b) => a.o.deadline.localeCompare(b.o.deadline));
+      const items = rs.filter((x) => { const d = daysUntil(x.o.deadline); return lo === null ? d === null : d !== null && d >= lo && d <= hi; })
+        .sort((a, b) => String(a.o.deadline).localeCompare(String(b.o.deadline)) || b.r.score - a.r.score);
+      if (lo === null && !items.length) return '';
       return `<h3 class="ih3">${label} <span class="count">${items.length}</span></h3>${items.length ? `<ul class="runway">${items.map((x) => `<li>${ring(x.r, 'ring-sm')}<button type="button" class="link-btn" data-open="${x.o.id}" data-open-tab="readiness" aria-haspopup="dialog">${esc(x.o.title)}</button><span class="hint">${formatDay(x.o.deadline)}</span></li>`).join('')}</ul>` : '<p class="column-empty">None</p>'}`;
     }).join('')}</section>`;
 
   const LEVEL_ORDER = { ready: 0, tradeoffs: 1, questions: 2, resolve: 3, 'not-recommended': 4 };
   const moves = rs.map((x) => ({ ...x, rep: readinessReport(state.profile, x.o, state.tracker[x.o.id], x.r) }))
-    .filter((x) => x.rep.days >= 0 && LEVEL_ORDER[x.rep.level] <= 2)
+    .filter((x) => (x.rep.days === null || x.rep.days >= 0) && LEVEL_ORDER[x.rep.level] <= 2)
     .sort((a, b) => LEVEL_ORDER[a.rep.level] - LEVEL_ORDER[b.rep.level] || a.rep.days - b.rep.days).slice(0, 4);
   const next = `<section class="ipanel" aria-labelledby="in-next"><h2 id="in-next">Best next moves</h2>
     <p class="hint">Ready listings first, then the nearest deadline.</p>
-    ${moves.length ? `<ol class="moves">${moves.map((x) => `<li>${ring(x.r, 'ring-sm')}<div><button type="button" class="link-btn" data-open="${x.o.id}" data-open-tab="readiness" aria-haspopup="dialog">${esc(x.o.title)}</button><p class="hint">${esc(x.o.employer)} · apply by ${formatDay(x.o.deadline)}</p><p>${readinessBadge(x.rep.level)} ${esc((x.rep.steps.find((s) => !['optional', 'info', 'urgent'].includes(s.kind)) || x.rep.steps[0]).text)}</p></div></li>`).join('')}</ol>` : '<p class="column-empty">No listing is ready yet. The What if tab shows what would change that.</p>'}</section>`;
+    ${moves.length ? `<ol class="moves">${moves.map((x) => `<li>${ring(x.r, 'ring-sm')}<div><button type="button" class="link-btn" data-open="${x.o.id}" data-open-tab="readiness" aria-haspopup="dialog">${esc(x.o.title)}</button><p class="hint">${esc(x.o.employer)} · ${x.o.deadline ? `apply by ${formatDay(x.o.deadline)}` : 'deadline not listed'}</p><p>${readinessBadge(x.rep.level)} ${esc((x.rep.steps.find((s) => !['optional', 'info', 'urgent'].includes(s.kind)) || x.rep.steps[0]).text)}</p></div></li>`).join('')}</ol>` : '<p class="column-empty">No listing is ready yet. The What if tab shows what would change that.</p>'}</section>`;
 
   const avg = Math.round(rs.reduce((a, x) => a + x.r.confirmedShare, 0) / n);
   const gaps = [...rs].sort((a, b) => a.r.confirmedShare - b.r.confirmedShare)[0];
@@ -1017,7 +1061,10 @@ document.addEventListener('change', (e) => {
   renderBulk();
 });
 function renderStatusbar() {
-  $('#statusbar').textContent = `Ruleset 4.0 · ${OPPORTUNITIES.length} fictional listings · ${SCENARIOS.length} sample students · Demo date ${formatDay('2026-12-29')} · Scored in ${lastScoreMs < 1 ? 'under 1' : Math.round(lastScoreMs)} ms · Stored only in this browser`;
+  const data = IS_LIVE
+    ? `${OPPORTUNITIES.length} real postings from ${LIVE_META.boards} employer job boards · Last verified ${verifiedText(LIVE_META.verifiedAt)}`
+    : `${OPPORTUNITIES.length} fictional demo listings · Demo date ${formatDay('2026-12-29')}`;
+  $('#statusbar').textContent = `Ruleset 4.0 · ${data} · ${SCENARIOS.length} fictional sample students · Scored in ${lastScoreMs < 1 ? 'under 1' : Math.round(lastScoreMs)} ms · Stored only in this browser`;
 }
 
 /* ---------- Export, print and the student switcher ---------- */
@@ -1189,6 +1236,7 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.save) toggleSave(t.dataset.save);
   else if (t.dataset.compare) toggleCompare(t.dataset.compare);
   else if (t.dataset.dismiss) dismiss(t.dataset.dismiss);
+  else if (t.dataset.forget) { delete state.tracker[t.dataset.forget]; persist(); render(); toast('Removed from your tracker.'); }
   else if (t.dataset.restore) restore(t.dataset.restore);
   else if (t.dataset.copy) copySummary(t.dataset.copy);
   else if (t.dataset.copyQuestions) copyQuestions(t.dataset.copyQuestions, t.closest('.detail'));
@@ -1299,3 +1347,22 @@ buildProfileForm();
 syncFilterInputs();
 onRoute(true);
 document.documentElement.classList.add('js-ready');
+
+/* ---------- Real postings or demo listings ---------- */
+function renderDataNotice() {
+  const banner = $('#proto-text');
+  banner.innerHTML = IS_LIVE
+    ? `<strong>Real postings, sample students.</strong> Handshake FitCheck is an independent feature concept by DaCameraGirl Studios, not affiliated with or endorsed by Handshake. Listings come from employers' own public job boards, last verified ${esc(verifiedText(LIVE_META.verifiedAt))}. Students are fictional samples.`
+    : '<strong>Prototype with made-up data.</strong> Handshake FitCheck is an independent feature concept by DaCameraGirl Studios. It is not affiliated with or endorsed by Handshake. Every student, employer, recruiter and listing here is fictional.';
+  const btn = $('#data-toggle');
+  btn.hidden = !LIVE_AVAILABLE;
+  btn.textContent = IS_LIVE ? 'Show demo listings' : 'Show real postings';
+}
+$('#data-toggle').addEventListener('click', () => {
+  try { localStorage.setItem(DATA_KEY, IS_LIVE ? 'demo' : 'live'); } catch { /* private mode */ }
+  location.href = `${location.pathname}?data=${IS_LIVE ? 'demo' : 'live'}#discover`;
+});
+renderDataNotice();
+let autoTour = null;
+try { autoTour = sessionStorage.getItem(TOUR_FLAG); } catch { /* private mode */ }
+if (autoTour === 'from-live' && !IS_LIVE) startTour();

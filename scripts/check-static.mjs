@@ -17,6 +17,7 @@ for (const [, h] of html.matchAll(/href="#([^"]+)"/g)) {
   if (!ids.has(h) && !['discover', 'insights', 'tracker', 'compare', 'dismissed', 'profile'].includes(h)) fail(`hash link #${h} has no target`);
 }
 if (!/Prototype with made-up data/.test(html)) fail('prototype notice missing');
+if (!/not affiliated with or endorsed by Handshake/.test(html)) fail('Handshake disclaimer missing');
 if (!/Angela Hudson Nelson/.test(html)) fail('creator attribution missing');
 console.log(failed ? `${failed} problem(s)` : 'static checks passed');
 process.exit(failed ? 1 : 0);

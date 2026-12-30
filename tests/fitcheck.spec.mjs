@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }, info) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('requestfailed', (r) => errors.push(`request failed ${r.url()}`));
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await page.goto('./');
+  await page.goto('./?data=demo');
   await expect(page.locator('#cards > li').first()).toBeVisible();
 });
 test.afterEach(async ({}, info) => {
@@ -280,7 +280,7 @@ test('every link on the page resolves', async ({ page, request }) => {
   const hrefs = await page.locator('a[href]').evaluateAll((els) => [...new Set(els.map((a) => a.getAttribute('href')))]);
   for (const h of hrefs) {
     if (h.startsWith('#')) {
-      await page.goto(`./${h}`);
+      await page.goto(`./?data=demo${h}`);
       await expect(page.locator('main')).toBeVisible();
     } else if (/^https?:/.test(h)) {
       if (process.env.CHECK_EXTERNAL) {

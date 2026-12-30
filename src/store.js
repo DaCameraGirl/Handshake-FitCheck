@@ -1,14 +1,15 @@
 // Local storage persistence. Nothing leaves the browser.
 import {
   SAMPLE_PROFILE, DEGREE_LEVELS, MAJORS, CITIES, CAREER_FIELDS, OPPORTUNITY_TYPES, WORK_MODES, DAYS, BLOCKS,
-  TRACKER_STAGES, AUTHORIZATION,
+  TRACKER_STAGES, AUTHORIZATION, IS_LIVE,
 } from './data.js';
 
-export const STORAGE_KEY = 'fitcheck:v1';
+// Real postings and demo listings keep separate saved state, since their listings differ.
+export const STORAGE_KEY = IS_LIVE ? 'fitcheck:live:v1' : 'fitcheck:v1';
 export const MAX_COMPARE = 4;
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
-export const defaultState = () => ({ profile: clone(SAMPLE_PROFILE), tracker: {}, dismissed: [], compare: [], sort: 'fit', scenario: 'undergrad', density: 'comfortable', theme: 'light' });
+export const defaultState = () => ({ profile: clone(SAMPLE_PROFILE), tracker: {}, dismissed: [], compare: [], sort: 'fit', scenario: 'undergrad', density: 'comfortable', theme: 'light', snap: {} });
 
 const SLOTS = DAYS.flatMap((d) => BLOCKS.map((b) => `${d}-${b}`));
 const STAGE_IDS = TRACKER_STAGES.map((s) => s.id);
@@ -59,6 +60,12 @@ export function loadState(storage = globalThis.localStorage) {
       if (typeof raw.scenario === 'string') state.scenario = raw.scenario;
       if (['comfortable', 'compact'].includes(raw.density)) state.density = raw.density;
       if (['light', 'dark'].includes(raw.theme)) state.theme = raw.theme;
+      // Title and employer of tracked listings, so a posting that closes can still be named.
+      if (raw.snap && typeof raw.snap === 'object') {
+        for (const [id, v] of Object.entries(raw.snap)) {
+          if (state.tracker[id] && v && typeof v.title === 'string') state.snap[id] = { title: v.title.slice(0, 160), employer: typeof v.employer === 'string' ? v.employer.slice(0, 120) : '' };
+        }
+      }
     }
   } catch {
     /* corrupted storage: fall back to defaults */
@@ -69,8 +76,8 @@ export function loadState(storage = globalThis.localStorage) {
 
 export function saveState(state, storage = globalThis.localStorage) {
   try {
-    const { profile, tracker, dismissed, compare, sort, scenario, density, theme } = state;
-    storage.setItem(STORAGE_KEY, JSON.stringify({ profile, tracker, dismissed, compare, sort, scenario, density, theme }));
+    const { profile, tracker, dismissed, compare, sort, scenario, density, theme, snap } = state;
+    storage.setItem(STORAGE_KEY, JSON.stringify({ profile, tracker, dismissed, compare, sort, scenario, density, theme, snap }));
     return true;
   } catch {
     return false;

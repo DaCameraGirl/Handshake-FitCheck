@@ -3,16 +3,19 @@
 import { chromium, devices } from '@playwright/test';
 import { mkdir, readdir, rename } from 'node:fs/promises';
 
-const BASE = process.env.BASE_URL || 'http://localhost:4173/';
+const ROOT = process.env.BASE_URL || 'http://localhost:4173/';
+// Most shots and the guided demo use the fictional demo listings so they never change between releases.
+const BASE = `${ROOT}?data=demo`;
 const OUT = 'media';
 await mkdir(`${OUT}/video`, { recursive: true });
 const browser = await chromium.launch();
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 async function shot(name, ctxOpts, setup) {
-  const ctx = await browser.newContext(ctxOpts);
+  const { url, ...opts } = ctxOpts;
+  const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
-  await page.goto(BASE);
+  await page.goto(url || BASE);
   await page.locator('#cards > li').first().waitFor();
   await setup(page);
   await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('#detail-pane').scrollTop = 0; document.querySelector('#toast').classList.remove('show'); });
@@ -50,6 +53,21 @@ await shot('screenshot-mobile', { ...devices['Pixel 7'] }, async (page) => {
   await page.locator('#cards [data-open="chs-backend-intern"]').click();
   await page.locator('#detail-dialog [data-tab="schedule"]').click();
 });
+
+// Real postings, when the release has them (the deploy job fetches them first).
+{
+  const probe = await browser.newContext();
+  const p = await probe.newPage();
+  await p.goto(`${ROOT}?data=live`);
+  await p.locator('#cards > li').first().waitFor();
+  const live = await p.locator('#proto-text').innerText();
+  await probe.close();
+  if (/Real postings/.test(live)) {
+    await shot('screenshot-real', { ...desktop, url: `${ROOT}?data=live` }, async (page) => {
+      await page.locator('#cards [data-open]').first().click();
+    });
+  }
+}
 
 // Guided demo video, 1280 by 720.
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir: `${OUT}/video`, size: { width: 1280, height: 720 } } });
