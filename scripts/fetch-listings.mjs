@@ -143,18 +143,37 @@ function degreeOf(text) {
 
 /** Sponsorship only when the posting says it. */
 function authOf(text) {
-  if (/(not|unable to|cannot|can ?not|won'?t|will not|does not|do not)\s+(be able to\s+)?(offer\s+|provide\s+)?(visa\s+)?sponsor/i.test(text) || /without (the )?(need for )?(current or future )?(visa )?sponsorship/i.test(text)) return 'no-sponsorship';
+  if (/(not|unable to|cannot|can ?not|won'?t|will not|does not|do not)\s+(be able to\s+)?(offer\s+|provide\s+)?(visa\s+)?sponsor/i.test(text) || /without (the )?(need for |requiring )?(current or future |now or in the future )?(visa |immigration |employment )?sponsorship/i.test(text)
+    || /not (be )?(eligible|available) for (visa |immigration )?sponsorship|sponsorship (is )?not (available|offered|provided)|no (visa )?sponsorship/i.test(text)) return 'no-sponsorship';
   if (/(will|can|able to|happy to)\s+(offer\s+|provide\s+)?(visa\s+)?sponsor|sponsorship (is )?available/i.test(text)) return 'any';
   return null;
 }
 
-/** A graduation window only when the posting names graduation years. */
+/** A graduation window only when the posting names graduation years. Months are kept when stated. */
+const MONTH_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
+const MONTH_IX = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const SEASON = { spring: 5, summer: 8, fall: 12, autumn: 12, winter: 12 };
 function gradOf(text) {
-  const m = text.match(/graduat\w*[^.]{0,60}?\b(20[2-3]\d)\b(?:[^.]{0,30}?\b(20[2-3]\d)\b)?/i);
+  const m = text.match(/\bgraduat(?:ing|ion|es?)\b[^.]{0,60}?\b20[2-3]\d\b(?:[^.]{0,30}?\b20[2-3]\d\b)?(?:[^.]{0,20}?\b(or later|or after|and beyond|onward|onwards)\b)?/i);
   if (!m) return null;
-  const a = Number(m[1]);
-  const b = Number(m[2] || m[1]);
-  return { from: `${Math.min(a, b)}-01`, to: `${Math.max(a, b)}-12`, stated: m[0].trim().slice(0, 120) };
+  const phrase = m[0];
+  const dates = [...phrase.matchAll(new RegExp(`(?:\\b(?:${MONTH_RE}|(spring|summer|fall|autumn|winter))\\s+)?\\b(20[2-3]\\d)\\b`, 'gi'))].map((x) => {
+    const mon = x[1] ? MONTH_IX.indexOf(x[1].toLowerCase()) + 1 : x[2] ? SEASON[x[2].toLowerCase()] : null;
+    return { y: Number(x[3]), m: mon };
+  });
+  if (!dates.length) return null;
+  const pad = (n) => String(n).padStart(2, '0');
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  let from = `${first.y}-${pad(dates.length > 1 && first.m ? first.m : 1)}`;
+  let to = `${last.y}-${pad(last.m || 12)}`;
+  if (dates.length === 1 && first.m) { from = `${first.y}-${pad(first.m)}`; to = from; }
+  if (/\b(or later|or after|and beyond|onward|onwards)\b/i.test(phrase)) to = '2035-12';
+  if (/\b(by|before|no later than|prior to)\b/i.test(phrase)) from = '2000-01';
+  if (from > to) [from, to] = [to, from];
+  // A window that has already closed is history, not a requirement for applicants.
+  if (to < new Date().toISOString().slice(0, 7)) return null;
+  return { from, to, stated: phrase.trim().slice(0, 140) };
 }
 
 function typeOf(title) {
