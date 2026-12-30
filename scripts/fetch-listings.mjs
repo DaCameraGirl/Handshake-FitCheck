@@ -3,13 +3,18 @@
 // src/live.js. Only facts the posting states are kept. Anything it does not state stays null,
 // which FitCheck shows as "Not listed". Nothing here touches Handshake or any student data.
 //
-// Usage: node scripts/fetch-listings.mjs [--out src/live.js] [--min 12]
+// Usage: node scripts/fetch-listings.mjs [--out src/live.js] [--min 12] [--previous prev-live.js]
+//
+// With --previous (the dataset now on the live site), a board that cannot be reached keeps its last
+// verified postings instead of looking closed, and a posting that is still open on its board always
+// stays in the list. A posting counts as closed only when its own board was read and no longer has it.
 import { writeFile } from 'node:fs/promises';
 import { MAJORS } from '../src/data.js';
 
 const args = process.argv.slice(2);
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : 'src/live.js';
 const MIN = args.includes('--min') ? Number(args[args.indexOf('--min') + 1]) : 12;
+const PREVIOUS = args.includes('--previous') ? args[args.indexOf('--previous') + 1] : null;
 const MAX_TOTAL = 60;
 const MAX_PER_EMPLOYER = 4;
 const UA = 'HandshakeFitCheck-prototype (public job board reader)';
@@ -227,6 +232,7 @@ function build({ source, token, employer, id, title, location, url, text, team, 
     url,
     source: `${employer} careers on ${source}`,
     sourceBoard: source,
+    board: token,
     ghToken, ghId,
   };
 }
@@ -272,8 +278,10 @@ async function haiFellowship() {
   if (!res.ok) throw new Error(`${res.status} ${HAI_PAGE}`);
   const page = plain(await res.text());
   const missing = HAI_PHRASES.filter((p) => !page.includes(p));
-  if (missing.length) throw new Error(`program page no longer states: ${missing.join('; ')}`);
+  // The page answered but no longer states these facts: leave the listing out rather than keep stale facts.
+  if (missing.length) { console.log(`Handshake AI Fellowship left out: the program page no longer states ${missing.join('; ')}`); return null; }
   return {
+    board: 'handshake-ai-fellowship',
     id: 'hai-fellowship', real: true, curated: true,
     title: 'Handshake AI Fellowship', employer: 'Handshake AI', type: 'contract',
     workMode: 'remote', city: null,
@@ -297,7 +305,7 @@ async function haiFellowship() {
   };
 }
 const results = await Promise.allSettled([
-  haiFellowship().then((o) => [o]),
+  haiFellowship().then((o) => (o ? [o] : [])),
   ...Object.entries(GREENHOUSE).map(([t, e]) => fromGreenhouse(t, e)),
   ...Object.entries(LEVER).map(([t, e]) => fromLever(t, e)),
 ]);
@@ -306,17 +314,54 @@ const failed = [];
 let all = [];
 results.forEach((r, i) => { if (r.status === 'fulfilled') all.push(...r.value); else failed.push(`${boards[i]}: ${r.reason.message}`); });
 
-// Interns first, then entry level; spread across employers; newest first within each.
+// The dataset now on the live site, if given.
+let previous = [];
+if (PREVIOUS) {
+  try {
+    const mod = await import(new URL(PREVIOUS, `file://${process.cwd()}/`).href);
+    previous = Array.isArray(mod.LIVE_LISTINGS) ? mod.LIVE_LISTINGS : [];
+    console.log(`Previous dataset: ${previous.length} postings.`);
+  } catch (e) {
+    console.log(`No previous dataset read (${e.message}).`);
+  }
+}
+const prevIds = new Set(previous.map((o) => o.id));
+const failedBoards = new Set(failed.map((f) => f.split(':')[0]));
+const boardOf = (o) => o.board || (o.id === 'hai-fellowship' ? 'handshake-ai-fellowship' : String(o.id).split('-')[1]);
+
+// One listing per employer and title. Extra locations of the same role become "also posted for" links.
 const seen = new Set();
 all = all.filter((o) => o.url && /^https:\/\//.test(o.url) && !seen.has(o.id) && seen.add(o.id));
-all.sort((a, b) => (b.curated ? 1 : 0) - (a.curated ? 1 : 0) || (a.type === 'internship' ? 0 : 1) - (b.type === 'internship' ? 0 : 1) || String(b.posted).localeCompare(String(a.posted)));
+all.sort((a, b) => (b.curated ? 1 : 0) - (a.curated ? 1 : 0) || (prevIds.has(b.id) ? 1 : 0) - (prevIds.has(a.id) ? 1 : 0)
+  || (a.type === 'internship' ? 0 : 1) - (b.type === 'internship' ? 0 : 1) || String(b.posted).localeCompare(String(a.posted)));
+const byRole = new Map();
+for (const o of all) {
+  const key = `${o.employer}|${o.title.toLowerCase().replace(/\s+/g, ' ').trim()}`;
+  const first = byRole.get(key);
+  if (!first) byRole.set(key, { ...o, alsoAt: [] });
+  else {
+    if (first.alsoAt.length < 5) first.alsoAt.push({ location: o.location, url: o.url });
+    // Saved items keep pointing at the merged role.
+    (first.aliases ||= []).push(o.id);
+  }
+}
+const roles = [...byRole.values()];
+const duplicates = all.length - roles.length;
+
+// Postings already on the site stay while their board still lists them. New ones fill the remaining room.
 const perEmployer = {};
 const picked = [];
-for (const o of all) {
-  if (picked.length >= MAX_TOTAL) break;
+for (const o of roles) {
+  const stays = prevIds.has(o.id);
   perEmployer[o.employer] = (perEmployer[o.employer] || 0) + 1;
-  if (perEmployer[o.employer] <= MAX_PER_EMPLOYER) picked.push({ ...o, verifiedAt });
+  if (stays || (picked.length < MAX_TOTAL && perEmployer[o.employer] <= MAX_PER_EMPLOYER)) picked.push({ ...o, verifiedAt });
 }
+// A board that could not be reached keeps its last verified postings, marked as carried over.
+const carried = previous.filter((o) => failedBoards.has(boardOf(o)) && !picked.some((p) => p.id === o.id)).map((o) => ({ ...o, carried: true }));
+const merged = new Set(picked.flatMap((p) => p.aliases || []));
+const closed = previous.filter((o) => !failedBoards.has(boardOf(o)) && !picked.some((p) => p.id === o.id) && !carried.some((c) => c.id === o.id) && !merged.has(o.id));
+console.log(`Duplicates merged: ${duplicates}. Carried over from unreachable boards: ${carried.length}. Closed since the last run: ${closed.length}.`);
+picked.push(...carried);
 
 // Fill pay from Greenhouse's structured pay ranges where the text gave none.
 await Promise.all(picked.map(async (o, i) => {
@@ -336,7 +381,7 @@ if (picked.length < MIN) {
 }
 
 if (!picked.some((o) => o.id === 'hai-fellowship')) console.log('Handshake AI Fellowship left out this time: its public program page could not be confirmed.');
-const meta = { verifiedAt, boards: boards.length - failed.length - (picked.some((o) => o.id === 'hai-fellowship') ? 1 : 0), sources: ['Greenhouse public job board API', 'Lever public postings API', 'Handshake AI Fellowship public pages'] };
+const meta = { verifiedAt, carriedBoards: [...failedBoards].filter((b) => carried.some((o) => boardOf(o) === b)), closedSinceLastRun: closed.length, boards: boards.length - failed.length - (failedBoards.has('handshake-ai-fellowship') ? 0 : 1), sources: ['Greenhouse public job board API', 'Lever public postings API', 'Handshake AI Fellowship public pages'] };
 await writeFile(OUT, `// Generated by scripts/fetch-listings.mjs on ${verifiedAt}. Do not edit by hand.
 // Real postings from employers' own public job boards. Every field is what the posting states, or null when it does not say.
 export const LIVE_META = ${JSON.stringify(meta)};

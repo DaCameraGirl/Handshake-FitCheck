@@ -27,6 +27,7 @@ export const LIVE_LISTINGS = [
     grad: { from: '2027-01', to: '2028-12' }, gradStated: 'graduating between December 2027 and June 2028', workAuth: null,
     posted: '2026-12-10', fields: ['Software Engineering'], team: 'Engineering', summary: 'Build product features with a mentor.',
     url: 'https://example.com/jobs/1', source: 'Sample Co careers on Greenhouse', sourceBoard: 'Greenhouse',
+    alsoAt: [{ location: 'New York, NY', url: 'https://example.com/jobs/1b' }], aliases: ['gh-sample-1b'],
   },
   {
     ...base, id: 'lv-sample-2', title: 'Data Analyst, New Grad', employer: 'Sample Labs', type: 'entry',
@@ -38,6 +39,6 @@ export const LIVE_LISTINGS = [
     ...base, id: 'gh-sample-3', title: 'IT Support Intern', employer: 'Sample Health', type: 'internship',
     workMode: 'hybrid', city: 'Columbus, OH', location: 'Columbus, OH', pay: null, hours: { min: 15, max: 20 },
     degree: null, grad: null, workAuth: 'any', posted: '2026-12-28', fields: ['IT & Support'], team: 'IT',
-    summary: 'Help staff with devices and accounts.', url: 'https://example.com/jobs/3', source: 'Sample Health careers on Greenhouse', sourceBoard: 'Greenhouse',
+    summary: 'Help staff with devices and accounts.', carried: true, verifiedAt: '2026-12-29T11:00:00.000Z', url: 'https://example.com/jobs/3', source: 'Sample Health careers on Greenhouse', sourceBoard: 'Greenhouse',
   },
 ];

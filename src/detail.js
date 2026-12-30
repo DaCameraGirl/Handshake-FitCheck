@@ -54,7 +54,8 @@ export function sourceHtml(o) {
   if (!o.real) return '';
   return `<div class="source-line">
     <a class="btn btn-primary btn-sm apply-link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Apply on ${esc(o.employer)}'s site<span class="visually-hidden"> (opens in a new tab)</span></a>
-    <p class="hint">Source: ${esc(o.source)}. Last verified ${esc(verifiedText(o.verifiedAt))}. Details the posting does not state show as Not listed.</p>
+    <p class="hint">Source: ${esc(o.source)}. Last verified ${esc(verifiedText(o.verifiedAt))}.${o.carried ? ' The employer\'s job board could not be reached at the latest check, so this is the last verified version.' : ''} Details the posting does not state show as Not listed.</p>
+    ${o.alsoAt?.length ? `<p class="hint also-at">Also posted for ${o.alsoAt.map((a) => `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.location || 'another location')}<span class="visually-hidden"> (opens in a new tab)</span></a>`).join(', ')}.</p>` : ''}
   </div>`;
 }
 
@@ -122,10 +123,14 @@ function checkRow(c) {
 
 function overviewTab(ctx, o, r, idPrefix) {
   const fits = r.checks.filter((c) => c.status === 'match').length;
+  const missingQs = r.missing.length ? recruiterQuestions(ctx.profile, o, r).filter((q) => q.required).slice(0, 3) : [];
   const missing = r.missing.length
     ? `<section class="callout callout-warn" aria-labelledby="${idPrefix}-missing">
         <h3 id="${idPrefix}-missing">Missing employer information</h3>
-        <p>${esc(o.employer)} did not list: ${esc(r.missing.map((c) => c.label.toLowerCase()).join(', '))}. These count as half points and are not treated as confirmed. The Questions tab drafts what to ask.</p>
+        <p>${esc(o.employer)} did not list: ${esc(r.missing.map((c) => c.label.toLowerCase()).join(', '))}. These count as half points and are not treated as confirmed. A missing detail is never counted as a conflict, only as something to ask.</p>
+        ${r.band.id === 'strong' || r.band.id === 'good' ? `<p><strong>Why a ${r.band.label.toLowerCase()} can still need questions:</strong> the fit score measures how well the details ${esc(o.employer)} did state match you. Information completeness, ${r.confirmedShare}% here, measures how much it stated. Confirm the missing details before you rely on the score.</p>` : ''}
+        ${missingQs.length ? `<p class="missing-qs-head">Ask the recruiter first:</p><ul class="missing-qs">${missingQs.map((q) => `<li>${esc(q.question)}</li>`).join('')}</ul>` : ''}
+        <button type="button" class="btn btn-secondary btn-sm" data-tab="questions" data-opp="${o.id}">Draft these questions</button>
       </section>` : '';
   const elig = r.eligibilityConflicts.length
     ? `<section class="callout callout-danger" aria-labelledby="${idPrefix}-elig">
@@ -149,6 +154,7 @@ function overviewTab(ctx, o, r, idPrefix) {
         <p>${fits} of ${r.checks.length} checks fit your preferences.</p>
         ${breakdownHtml(r, true)}
         <ul class="breakdown-legend" aria-hidden="true">${r.checks.map((c) => `<li><span>${esc(c.label)}</span><b>${c.weight * CREDIT[c.status]}/${c.weight}</b></li>`).join('')}</ul>
+        <p class="completeness-label">Information completeness, separate from the fit score</p>
         <div class="confirm-bar" role="img" aria-label="Employer listed ${r.confirmedShare} percent of the details FitCheck checks"><span style="width:${r.confirmedShare}%"></span></div>
         <p class="hint">Employer listed ${r.confirmedShare}% of the details FitCheck checks.</p>
       </div>

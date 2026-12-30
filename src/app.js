@@ -21,6 +21,14 @@ const narrow = window.matchMedia('(max-width: 1099px)');
 const copyOf = (o) => JSON.parse(JSON.stringify(o));
 
 let state = loadState();
+// A posting merged into another (the same role at another location) keeps the student's saved state.
+{
+  const alias = new Map(OPPORTUNITIES.flatMap((o) => (o.aliases || []).map((a) => [a, o.id])));
+  const to = (id) => alias.get(id) || id;
+  for (const [id, stage] of Object.entries(state.tracker)) if (alias.has(id)) { delete state.tracker[id]; state.tracker[to(id)] ||= stage; }
+  state.compare = [...new Set(state.compare.map(to))];
+  state.dismissed = [...new Set(state.dismissed.map(to))];
+}
 // Postings that closed since the last visit drop out of comparison and dismissed lists. Tracked ones stay, marked closed.
 state.compare = state.compare.filter((id) => byId.has(id));
 state.dismissed = state.dismissed.filter((id) => byId.has(id));
@@ -1256,7 +1264,7 @@ document.addEventListener('click', (e) => {
 // Tabs follow the ARIA tabs pattern: arrows, Home and End move between tabs.
 document.addEventListener('keydown', (e) => {
   const t = e.target;
-  if (!t.dataset?.tab) return;
+  if (!t.dataset?.tab || t.getAttribute('role') !== 'tab') return;
   const ids = TABS.map((x) => x.id);
   let i = ids.indexOf(t.dataset.tab);
   if (e.key === 'ArrowRight') i = (i + 1) % ids.length;
