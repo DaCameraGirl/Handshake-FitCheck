@@ -18,7 +18,7 @@ export const TABS = [
   { id: 'whatif', label: 'What if' },
 ];
 
-export const statusText = (c) => (c.varies ? 'Varies by project' : {
+export const statusText = (c) => (c.varies ? 'Stated, not compared' : {
   match: 'Fits',
   partial: c.availability ? 'Can go past your limit' : 'Partly fits',
   unknown: 'Not listed',

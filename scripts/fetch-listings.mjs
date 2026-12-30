@@ -87,11 +87,37 @@ function payOf(text, structured) {
     const max = num(m[3], m[4] || m[2]);
     if (!(min > 0 && max >= min)) continue;
     const near = text.slice(m.index, m.index + m[0].length + 60).toLowerCase();
-    if (/month/.test(near)) continue;
+    if (/month/.test(near)) return { type: 'monthly', min, max };
     if (/hour|\/hr|\bhr\b|hourly/.test(near) || max < 300) return { type: 'hourly', min: Math.round(min * 100) / 100, max: Math.round(max * 100) / 100 };
     if (max >= 20000) return { type: 'annual', min: Math.round(min), max: Math.round(max) };
   }
   return null;
+}
+
+const usd = (n) => `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+/** Monthly pay is shown as the posting states it and not converted, since that would need an hours guess. */
+function payFields(p) {
+  if (!p) return { pay: null };
+  if (p.type !== 'monthly') return { pay: p };
+  const r = p.min === p.max ? usd(p.min) : `${usd(p.min)} to ${usd(p.max)}`;
+  return { pay: null, payShort: usd(p.max), payShortUnit: 'a month', notes: { pay: `The posting lists ${r} a month.` } };
+}
+
+/** Pay from Greenhouse's own pay transparency ranges for one posting, when the employer filled them in. */
+async function greenhousePay(token, id) {
+  try {
+    const j = await getJson(`https://boards-api.greenhouse.io/v1/boards/${token}/jobs/${id}?pay_transparency=true`);
+    const r = (j.pay_input_ranges || []).find((x) => x.currency_type === 'USD' && x.min_cents > 0);
+    if (!r) return null;
+    const min = r.min_cents / 100;
+    const max = (r.max_cents || r.min_cents) / 100;
+    const label = `${r.title || ''} ${r.blurb || ''}`.toLowerCase();
+    if (/month/.test(label)) return { type: 'monthly', min, max };
+    if (/hour/.test(label) || max < 300) return { type: 'hourly', min, max };
+    return max >= 20000 ? { type: 'annual', min, max } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Weekly hours only when the posting names a number of hours a week. */
@@ -151,7 +177,7 @@ function summaryOf(text) {
   return (s || text.slice(0, 220)).trim();
 }
 
-function build({ source, token, employer, id, title, location, url, text, team, posted, structuredPay, statedMode }) {
+function build({ source, token, employer, id, title, location, url, text, team, posted, structuredPay, statedMode, ghToken, ghId }) {
   const workMode = workModeOf(location, text, statedMode);
   const grad = gradOf(text);
   return {
@@ -163,7 +189,7 @@ function build({ source, token, employer, id, title, location, url, text, team, 
     workMode,
     city: workMode === 'remote' ? null : cityOf(location),
     location: location.trim(),
-    pay: payOf(text, structuredPay),
+    ...payFields(payOf(text, structuredPay)),
     hours: hoursOf(text),
     schedule: null,
     degree: degreeOf(text),
@@ -182,6 +208,7 @@ function build({ source, token, employer, id, title, location, url, text, team, 
     url,
     source: `${employer} careers on ${source}`,
     sourceBoard: source,
+    ghToken, ghId,
   };
 }
 
@@ -191,7 +218,7 @@ async function fromGreenhouse(token, employer) {
     .filter((j) => EARLY.test(j.title) && !SENIOR.test(j.title) && isUS(j.location?.name || ''))
     .map((j) => build({
       source: 'Greenhouse', token, employer, id: j.id, title: j.title, location: j.location?.name || '',
-      url: j.absolute_url, text: plain(j.content), team: j.departments?.[0]?.name, posted: isoDay(j.first_published || j.updated_at),
+      url: j.absolute_url, text: plain(j.content), ghToken: token, ghId: j.id, team: j.departments?.[0]?.name, posted: isoDay(j.first_published || j.updated_at),
     }));
 }
 
@@ -272,10 +299,18 @@ for (const o of all) {
   if (perEmployer[o.employer] <= MAX_PER_EMPLOYER) picked.push({ ...o, verifiedAt });
 }
 
+// Fill pay from Greenhouse's structured pay ranges where the text gave none.
+await Promise.all(picked.map(async (o, i) => {
+  if (o.ghToken && !o.pay && !o.notes?.pay) {
+    const p = await greenhousePay(o.ghToken, o.ghId);
+    if (p) picked[i] = { ...o, ...payFields(p) };
+  }
+}));
+for (const o of picked) { delete o.ghToken; delete o.ghId; }
 console.log(`Boards read: ${boards.length - failed.length} of ${boards.length}. Early career US postings found: ${all.length}. Kept: ${picked.length}.`);
 if (failed.length) console.log(`Skipped boards: ${failed.join('; ')}`);
 const count = (k) => picked.filter((o) => o[k]).length;
-console.log(`Stated in postings: pay ${count('pay')}, hours ${count('hours')}, degree ${count('degree')}, graduation ${count('grad')}, sponsorship ${count('workAuth')}, work mode ${count('workMode')}.`);
+console.log(`Stated in postings: pay ${picked.filter((o) => o.pay || o.notes?.pay).length}, hours ${count('hours')}, degree ${count('degree')}, graduation ${count('grad')}, sponsorship ${count('workAuth')}, work mode ${count('workMode')}.`);
 if (picked.length < MIN) {
   console.error(`Only ${picked.length} postings, fewer than ${MIN}. Not writing ${OUT}.`);
   process.exit(1);
