@@ -27,6 +27,7 @@
     <nav class="mainnav" aria-label="Main">
       <p class="nav-label">Workspace</p>
       <a href="#discover" data-view-link="discover"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Discover</span></a>
+      <a href="#insights" data-view-link="insights"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V9M8 17V4M13 17v-6M18 17V7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Insights</span></a>
       <a href="#tracker" data-view-link="tracker"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="4" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="8.5" y="3" width="4" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="14" y="3" width="3" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Tracker</span> <span class="count" data-count="tracker">0</span></a>
       <a href="#compare" data-view-link="compare"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="6.5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="4" width="6.5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Compare</span> <span class="count" data-count="compare">0</span></a>
       <a href="#dismissed" data-view-link="dismissed"><svg class="nav-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 8v8h11V8M8 11h4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Dismissed</span> <span class="count" data-count="dismissed">0</span></a>
@@ -40,6 +41,7 @@
     <div class="side-actions">
       <button type="button" class="btn btn-primary btn-block" id="start-tour">Guided demo</button>
       <button type="button" class="btn btn-ghost btn-block how-btn" data-open-how>How scoring works</button>
+      <button type="button" class="btn btn-ghost btn-block" id="theme-toggle" aria-pressed="false">Dark theme</button>
       <button type="button" class="btn btn-ghost btn-block" id="open-keys" aria-keyshortcuts="Shift+Slash">Keyboard shortcuts</button>
     </div>
   </header>
@@ -74,6 +76,7 @@
           <label for="sort">Sort by</label>
           <select id="sort"></select>
         </div>
+        <button type="button" class="btn btn-ghost density-btn" id="density-toggle" aria-pressed="false">Compact rows</button>
         <details class="filters-toggle" id="filters-details">
           <summary>Filters <span class="count" id="filter-count" hidden>0</span></summary>
         </details>
@@ -116,6 +119,13 @@
         <div class="results">
           <h2 class="visually-hidden">Results</h2>
           <p class="result-count" id="result-count" role="status" aria-live="polite"></p>
+          <div class="bulk-bar" id="bulk-bar" role="region" aria-label="Selected listings" hidden>
+            <p id="bulk-count"></p>
+            <button type="button" class="btn btn-sm btn-primary" id="bulk-save">Save selected</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="bulk-compare">Compare selected</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="bulk-dismiss">Dismiss selected</button>
+            <button type="button" class="btn btn-sm btn-link" id="bulk-clear">Clear selection</button>
+          </div>
           <div class="list-head" role="group" aria-label="Sort the list by column">
             <button type="button" data-sort-col="fit">Fit</button>
             <button type="button" data-sort-col="title">Opportunity</button>
@@ -131,6 +141,18 @@
           <div id="detail-pane-body"></div>
         </aside>
       </div>
+    </section>
+
+    <!-- Insights -->
+    <section id="view-insights" class="view" aria-labelledby="insights-heading" hidden>
+      <div class="page-head">
+        <div class="page-title">
+          <p class="crumbs">Insights</p>
+          <h1 id="insights-heading" tabindex="-1">Where your options stand</h1>
+          <p class="hero-sub" id="insights-sub"></p>
+        </div>
+      </div>
+      <div class="insights" id="insights-body"></div>
     </section>
 
     <!-- Tracker -->
@@ -287,6 +309,7 @@
   </div>
 
   <footer class="footer">
+    <p class="statusbar" id="statusbar"></p>
     <div class="footer-inner">
       <p><strong>Handshake FitCheck</strong> is an independent feature concept and a prototype with made-up data. It is not a Handshake product. A fit score is a guide to help you decide where to spend your time. It never guarantees an interview, an offer or employment.</p>
       <p>Created by <strong>Angela Hudson Nelson</strong>, Founder &amp; Creator, DaCameraGirl Studios. <a href="https://github.com/DaCameraGirl/Handshake-FitCheck">Source code on GitHub</a></p>
@@ -358,7 +381,7 @@
           <tr><th scope="row"><kbd>S</kbd></th><td>Save or unsave the selected listing</td></tr>
           <tr><th scope="row"><kbd>C</kbd></th><td>Add or remove the selected listing from the comparison</td></tr>
           <tr><th scope="row"><kbd>1</kbd> to <kbd>7</kbd></th><td>Switch detail tab</td></tr>
-          <tr><th scope="row"><kbd>G</kbd> then <kbd>D</kbd>, <kbd>T</kbd>, <kbd>C</kbd>, <kbd>P</kbd></th><td>Go to Discover, Tracker, Compare or My preferences</td></tr>
+          <tr><th scope="row"><kbd>G</kbd> then <kbd>D</kbd>, <kbd>I</kbd>, <kbd>T</kbd>, <kbd>C</kbd>, <kbd>P</kbd></th><td>Go to Discover, Insights, Tracker, Compare or My preferences</td></tr>
           <tr><th scope="row"><kbd>?</kbd></th><td>Show this list</td></tr>
         </tbody>
       </table>

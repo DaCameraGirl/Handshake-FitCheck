@@ -4,7 +4,7 @@
 
 - **Live prototype:** https://dacameragirl.github.io/Handshake-FitCheck/
 - **Creator:** Angela Hudson Nelson, Founder & Creator, DaCameraGirl Studios
-- **Guided demo:** select **Guided demo** in the top bar for a nine step walk from discovery to an informed application decision.
+- **Guided demo:** select **Guided demo** in the top bar for a ten step walk from discovery to an informed application decision.
 - **Demo video and screenshots:** https://dacameragirl.github.io/Handshake-FitCheck/media/fitcheck-demo.mp4, recorded by CI from the live build, with screenshots in the same folder
 
 ![FitCheck dashboard with scored opportunities, fit summary and the schedule tab](docs/screenshot-desktop.png)

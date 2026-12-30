@@ -37,6 +37,14 @@ await shot('screenshot-whatif', desktop, async (page) => {
   await page.locator('#detail-pane [data-wk-toggle="Tue-afternoon"]').click();
   await page.locator('#detail-pane [data-wk-toggle="Thu-afternoon"]').click();
 });
+await shot('screenshot-insights', desktop, async (page) => {
+  await page.goto(`${BASE}#insights`);
+  await page.locator('.scatter').waitFor();
+});
+await shot('screenshot-dark', desktop, async (page) => {
+  await page.locator('#theme-toggle').click();
+  await page.locator('#cards [data-open="chs-backend-intern"]').click();
+});
 await shot('screenshot-tablet', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true }, async () => {});
 await shot('screenshot-mobile', { ...devices['Pixel 7'] }, async (page) => {
   await page.locator('#cards [data-open="chs-backend-intern"]').click();
@@ -50,7 +58,7 @@ await page.goto(BASE);
 await page.locator('#cards > li').first().waitFor();
 await pause(page, 1500);
 await page.getByRole('button', { name: 'Guided demo' }).click();
-for (let i = 0; i < 9; i++) {
+for (let i = 0; i < 10; i++) {
   await pause(page, 600);
   if (i === 1 || i === 2 || i === 4 || i === 5) {
     // Let the viewer read the open tab, then scroll the detail pane a little.
