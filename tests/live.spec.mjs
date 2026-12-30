@@ -60,7 +60,7 @@ test('details the posting leaves out read Not listed, never a guess', async ({ p
   await row.locator('[data-open]').click();
   const d = narrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
   await expect(d.locator('.source-line')).toContainText('Source: Sample Co careers on Greenhouse. Last verified');
-  await expect(d.locator('.source-line a')).toHaveAttribute('href', 'https://example.com/jobs/1');
+  await expect(d.locator('.source-line a.apply-link')).toHaveAttribute('href', 'https://example.com/jobs/1');
   const facts = d.locator('dl.facts');
   for (const k of ['Hours', 'Schedule', 'Starts', 'Apply by', 'Visa sponsorship']) {
     await expect(facts.locator('div', { has: page.locator('dt', { hasText: new RegExp(`^${k}$`) }) }).locator('dd')).toHaveText('Not listed');
