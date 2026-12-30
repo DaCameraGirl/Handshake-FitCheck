@@ -873,6 +873,22 @@ $('#tour').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stop
 
 
 /* ---------- Insights ---------- */
+/** Nudges chart points that would sit on top of each other, so every listing stays visible and clickable. */
+function dodge(items, fx, fy) {
+  const placed = [];
+  return items.map((x) => {
+    const px = fx(x);
+    const py = fy(x);
+    let dx = 0;
+    let dy = 0;
+    const offsets = [[0, 0], [32, 0], [-32, 0], [0, -24], [32, -24], [-32, -24], [64, 0], [-64, 0]];
+    for (const [ox, oy] of offsets) {
+      if (!placed.some((p) => Math.abs((p.px - px) * 900 + (p.dx - ox)) < 32 && Math.abs((p.py - py) * 280 - (p.dy - oy)) < 24)) { dx = ox; dy = oy; break; }
+    }
+    placed.push({ px, py, dx, dy });
+    return { ...x, dx, dy };
+  });
+}
 const CHECK_KEYS_HARD = ['authorization', 'degree', 'graduation', 'hours', 'schedule'];
 const CHECK_KEYS_PREF = ['location', 'pay', 'goals'];
 function renderInsights() {
@@ -910,7 +926,7 @@ function renderInsights() {
       <div class="sc-plot">
         ${[20, 40, 60, 80].map((y) => `<span class="sc-grid${y === 80 ? ' sc-grid-strong' : ''}" style="bottom:${y}%"><span>${y}</span></span>`).join('')}
         <span class="sc-min" style="left:${pos(state.profile.minHourly)}" aria-hidden="true"></span>
-        ${paid.map((x) => `<button type="button" class="sc-pt band-${x.r.band.id}" style="left:${pos(x.pay.hourly.max)};bottom:${x.r.score}%" data-open="${x.o.id}" data-open-tab="pay" aria-haspopup="dialog" aria-label="${esc(x.o.title)} at ${esc(x.o.employer)}: fit ${x.r.score}, up to ${esc(x.pay.text.hourly.split(' to ').pop())} an hour"><span aria-hidden="true">${x.r.score}</span></button>`).join('')}
+        ${dodge(paid, (x) => x.pay.hourly.max / xMax, (x) => x.r.score / 100).map((x) => `<button type="button" class="sc-pt band-${x.r.band.id}" style="left:${pos(x.pay.hourly.max)};bottom:${x.r.score}%;--dx:${x.dx}px;--dy:${x.dy}px" data-open="${x.o.id}" data-open-tab="pay" aria-haspopup="dialog" aria-label="${esc(x.o.title)} at ${esc(x.o.employer)}: fit ${x.r.score}, up to ${esc(x.pay.text.hourly.split(' to ').pop())} an hour"><span aria-hidden="true">${x.r.score}</span></button>`).join('')}
       </div>
       <div class="sc-x" aria-hidden="true">${ticks.map((t) => `<span style="left:${pos(t)}">$${t}</span>`).join('')}</div>
       <p class="sc-axis" aria-hidden="true">Top hourly pay</p>
