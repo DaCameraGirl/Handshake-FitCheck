@@ -1,7 +1,7 @@
 // Decision intelligence built on top of the scoring results. Every function is pure and
 // only restates what the fictional posting says or what the student entered. Nothing here
 // invents employer facts: when the posting is silent, the output says so.
-import { DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, DEMO_DATE, TRACKER_STAGES, POSTING_AUTH } from './data.js';
+import { DAYS, DAY_NAMES, BLOCKS, BLOCK_HOURS, DEMO_DATE, TRACKER_STAGES, POSTING_AUTH, IS_LIVE } from './data.js';
 import {
   hourlyRange, describePay, describeHours, formatMonth, onsiteShifts, scoreOpportunity, HOURS_PER_YEAR, degreeName,
 } from './scoring.js';
@@ -12,11 +12,13 @@ const range = (a, b, f) => (a === b ? f(a) : `${f(a)} to ${f(b)}`);
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function formatDay(iso) {
+  if (!iso) return 'Not listed';
   const [y, m, d] = iso.split('-').map(Number);
   return `${SHORT_MONTHS[m - 1]} ${d}, ${y}`;
 }
 
 export function daysUntil(iso, from = DEMO_DATE) {
+  if (!iso) return null;
   const a = Date.UTC(...from.split('-').map((n, i) => (i === 1 ? n - 1 : +n)));
   const b = Date.UTC(...iso.split('-').map((n, i) => (i === 1 ? n - 1 : +n)));
   return Math.round((b - a) / 86400000);
@@ -86,19 +88,23 @@ export function eligibilityAnalysis(profile, opp, result = scoreOpportunity(prof
   return { hard, preferences, evidence: postingEvidence(opp), unknown };
 }
 
-/** Exactly what the fictional posting states, one line per fact, with nothing inferred. */
+/** Exactly what the posting states, one line per fact, with nothing inferred. Missing facts read Not listed. */
 export function postingEvidence(o) {
   const out = [];
   if (o.degree) {
     const majors = o.degree.majors === 'any' ? 'any major' : `${o.degree.majorsRequired ? 'requires' : 'prefers'} ${o.degree.majors.join(', ')}`;
     out.push({ topic: 'Degree', text: `${o.degree.levels.map(degreeName).join(' or ')}, ${majors}` });
   }
-  if (o.grad) out.push({ topic: 'Graduation', text: `${formatMonth(o.grad.from)} to ${formatMonth(o.grad.to)}` });
+  if (o.grad) out.push({ topic: 'Graduation', text: o.gradStated ? `The posting says: "${o.gradStated}"` : `${formatMonth(o.grad.from)} to ${formatMonth(o.grad.to)}` });
   if (o.workAuth) out.push({ topic: 'Work authorization', text: POSTING_AUTH[o.workAuth] });
-  if (o.workMode) out.push({ topic: 'Work mode', text: o.workMode === 'remote' ? 'Remote' : `${o.workMode === 'hybrid' ? 'Hybrid' : 'On site'} in ${o.city}${o.onsiteDays ? `, in person on ${o.onsiteDays.map((d) => DAY_NAMES[d]).join(' and ')}` : ''}` });
+  if (o.workMode) out.push({ topic: 'Work mode', text: o.workMode === 'remote' ? 'Remote' : `${o.workMode === 'hybrid' ? 'Hybrid' : 'On site'} in ${o.city || 'a city the posting does not name'}${o.onsiteDays ? `, in person on ${o.onsiteDays.map((d) => DAY_NAMES[d]).join(' and ')}` : ''}` });
   if (o.pay) out.push({ topic: 'Pay', text: describePay(o.pay) });
+  for (const [k, topic] of [['pay', 'Pay'], ['degree', 'Degree'], ['authorization', 'Work authorization'], ['hours', 'Hours']]) {
+    if (o.notes?.[k] && !out.some((e) => e.topic === topic)) out.push({ topic, text: o.notes[k] });
+  }
   if (o.hours) out.push({ topic: 'Hours', text: describeHours(o.hours) });
   if (o.schedule) out.push({ topic: 'Schedule', text: o.schedule.flexible ? 'Flexible, set by the student' : o.schedule.shifts.map((s) => s.replace('-', ' ')).join(', ') });
+  if (o.real && !o.workMode && o.location) out.push({ topic: 'Location', text: `${o.location}. Work mode not listed` });
   out.push({ topic: 'Start', text: formatMonth(o.start) });
   out.push({ topic: 'Deadline', text: formatDay(o.deadline) });
   return out;
@@ -109,7 +115,7 @@ export function postingEvidence(o) {
 /** Normalizes pay to hourly, weekly and yearly figures, and says which assumption each uses. */
 export function compensation(opp) {
   const r = hourlyRange(opp.pay);
-  if (!opp.pay) return { status: 'unknown', note: 'The posting does not list pay, so FitCheck cannot compare it.' };
+  if (!opp.pay) return { status: 'unknown', note: opp.notes?.pay ? `${opp.notes.pay} There is no single rate for this role, so FitCheck cannot normalize it.` : 'The posting does not list pay, so FitCheck cannot compare it.' };
   if (opp.pay.type === 'unpaid') return { status: 'unpaid', hourly: { min: 0, max: 0 }, note: 'Unpaid. There is nothing to normalize.' };
   const out = { status: 'known', hourly: r, listed: describePay(opp.pay), assumptions: [] };
   if (opp.pay.type === 'annual') out.assumptions.push(`Hourly figure converts the listed salary at ${HOURS_PER_YEAR.toLocaleString('en-US')} hours a year.`);
@@ -182,7 +188,10 @@ export function readinessReport(profile, opp, stage, result = scoreOpportunity(p
   for (const c of result.checks.filter((x) => !x.eligibility && !x.availability && x.status !== 'match' && x.status !== 'unknown')) {
     steps.push({ kind: 'decide', text: `Decide whether this is acceptable. ${c.label}: ${c.detail}` });
   }
-  if (days < 0) steps.unshift({ kind: 'blocker', text: `The deadline was ${formatDay(opp.deadline)}, ${-days} days before the demo date.` });
+  const when = IS_LIVE ? 'today' : 'the demo date';
+  if (days === null) steps.push({ kind: 'info', text: 'The posting does not list a deadline. Open roles can close without notice, so apply while it is still posted.' });
+  else if (days < 0) steps.unshift({ kind: 'blocker', text: `The deadline was ${formatDay(opp.deadline)}, ${-days} days before ${when}.` });
+  else if (IS_LIVE) steps.push({ kind: days <= 14 ? 'urgent' : 'info', text: `Apply by ${formatDay(opp.deadline)}, ${days} days from today.` });
   else steps.push({ kind: days <= 14 ? 'urgent' : 'info', text: `Apply by ${formatDay(opp.deadline)}, ${days} days after the demo date of ${formatDay(DEMO_DATE)}.` });
   if (level === 'ready' || level === 'tradeoffs') steps.push({ kind: 'action', text: stage === 'ready' || stage === 'applied' || stage === 'interview' ? 'Tracked as ready. Prepare your materials for this posting.' : 'Move it to Ready to apply in your tracker.' });
   const headline = {

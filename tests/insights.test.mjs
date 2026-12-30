@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { OPPORTUNITIES, SAMPLE_PROFILE, SCENARIOS, POSTING_AUTH } from '../src/data.js';
 import { scoreOpportunity, scoreAll, AVAILABILITY_CAP, ELIGIBILITY_CAP } from '../src/scoring.js';
 import {
-  weeklySchedule, eligibilityAnalysis, compensation, recruiterQuestions, readinessReport, comparison, whatIf, profileDiff, daysUntil,
+  weeklySchedule, eligibilityAnalysis, compensation, recruiterQuestions, readinessReport, comparison, whatIf, profileDiff, daysUntil, formatDay, postingEvidence,
 } from '../src/insights.js';
 import { loadState, saveState, sanitizeProfile, STORAGE_KEY, MAX_COMPARE } from '../src/store.js';
 
@@ -251,4 +251,16 @@ test('storage repairs bad tracker stages, compare overflow and overlapping block
   assert.deepEqual(s.profile.jobBlocks, ['Tue-evening'], 'a class wins over a job in the same block, unknown slots dropped');
   assert.equal(s.profile.authorization, 'no-sponsorship');
   assert.equal(saveState(s, storage), true);
+});
+
+test('real postings: a missing deadline or start reads Not listed and never counts as closed', () => {
+  assert.equal(formatDay(null), 'Not listed');
+  assert.equal(daysUntil(null), null);
+  const o = { ...OPPORTUNITIES[0], id: 'real-x', real: true, deadline: null, start: null, recruiter: null };
+  const rep = readinessReport(SAMPLE_PROFILE, o, undefined);
+  assert.ok(!rep.steps.some((s) => s.kind === 'blocker' && /deadline/i.test(s.text)));
+  assert.ok(rep.steps.some((s) => /does not list a deadline/.test(s.text)));
+  const ev = postingEvidence(o);
+  assert.equal(ev.find((e) => e.topic === 'Deadline').text, 'Not listed');
+  assert.equal(ev.find((e) => e.topic === 'Start').text, 'Not listed');
 });

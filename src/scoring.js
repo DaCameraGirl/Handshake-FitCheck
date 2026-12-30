@@ -32,6 +32,7 @@ export function monthIndex(ym) {
   return y * 12 + (m - 1);
 }
 export function formatMonth(ym) {
+  if (!ym) return 'Not listed';
   const [y, m] = String(ym).split('-').map(Number);
   return `${MONTHS[m - 1]} ${y}`;
 }
@@ -134,6 +135,7 @@ export function checkLocation(p, o) {
     return check('location', 'conflict', `This role is ${modeLabel}. You asked for ${wanted}.`);
   }
   if (o.workMode === 'remote') return check('location', 'match', 'Fully remote, which you accept.');
+  if (!o.city) return check('location', 'unknown', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)}, but the posting does not name a city.`);
   if (o.city === p.city) return check('location', 'match', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}, your home city.`);
   if (p.willingToRelocate) return check('location', 'partial', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}. You said you would relocate.`);
   return check('location', 'conflict', `${modeLabel[0].toUpperCase()}${modeLabel.slice(1)} in ${o.city}, and you are not open to relocating from ${p.city}.`);
@@ -225,6 +227,12 @@ export function checkGoals(p, o) {
   return check('goals', 'conflict', `Focused on ${listJoin(o.fields)}, which is not one of your career goals.`);
 }
 
+const UNKNOWN_TAIL = {
+  pay: 'It does not give one rate for this role, so FitCheck cannot compare it with your minimum.',
+  degree: 'It does not set one requirement, so confirm it for the project you are offered.',
+  authorization: 'Confirm your situation with the employer before you apply.',
+  hours: 'It does not give a number of hours a week.',
+};
 const CHECKS = [checkDegree, checkGraduation, checkLocation, checkPay, checkHours, checkSchedule, checkGoals];
 
 export function bandFor(score) {
@@ -233,8 +241,11 @@ export function bandFor(score) {
 
 /** Full, explainable fit result for one listing. */
 export function scoreOpportunity(profile, opp) {
-  const checks = CHECKS.map((fn) => fn(profile, opp));
-  const gates = [checkAuthorization(profile, opp)];
+  // A posting can state a fact in words that varies by project (pay "up to" a rate, several degree levels).
+  // That stays unknown for scoring, but the reason quotes what the posting does say.
+  const noted = (c) => (c.status === 'unknown' && opp.notes?.[c.key] ? { ...c, varies: true, detail: `${opp.notes[c.key]} ${UNKNOWN_TAIL[c.key] || ''}`.trim() } : c);
+  const checks = CHECKS.map((fn) => noted(fn(profile, opp)));
+  const gates = [noted(checkAuthorization(profile, opp))];
   const raw = Math.round(checks.reduce((sum, c) => sum + c.weight * CREDIT[c.status], 0));
   const eligibilityConflicts = [...gates, ...checks].filter((c) => c.eligibility && c.status === 'conflict');
   // Any firm availability check that is not fully met (conflict, or a range that can go past the limit).
@@ -282,7 +293,7 @@ const payKey = (o) => {
 export const SORTS = {
   fit: { label: 'Best fit', cmp: (a, b, s) => s.get(b.id).score - s.get(a.id).score || a.title.localeCompare(b.title) },
   pay: { label: 'Highest pay', cmp: (a, b, s) => payKey(b) - payKey(a) || s.get(b.id).score - s.get(a.id).score },
-  deadline: { label: 'Deadline soonest', cmp: (a, b) => a.deadline.localeCompare(b.deadline) || a.title.localeCompare(b.title) },
+  deadline: { label: 'Deadline soonest', cmp: (a, b) => (a.deadline ? 0 : 1) - (b.deadline ? 0 : 1) || String(a.deadline).localeCompare(String(b.deadline)) || a.title.localeCompare(b.title) },
   title: { label: 'Title A to Z', cmp: (a, b) => a.title.localeCompare(b.title) },
   newest: { label: 'Newest posted', cmp: (a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title) },
 };

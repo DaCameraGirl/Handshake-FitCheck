@@ -1,5 +1,7 @@
-// All employers, recruiters, students and listings in this file are fictional.
-// Any resemblance to real organizations or people is coincidental.
+// Students in this file are fictional. The demo listings below are fictional too, and are used
+// for tests and the guided demo. Real postings come from src/live.js, built from employers' own
+// public job boards by scripts/fetch-listings.mjs.
+import { LIVE_LISTINGS, LIVE_META } from './live.js';
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 export const DAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday' };
@@ -42,8 +44,28 @@ export const POSTING_AUTH = {
   'no-sponsorship': 'Cannot sponsor work visas',
 };
 
-// Fixed demo date so deadlines and countdowns are the same for every visitor.
-export const DEMO_DATE = '2026-12-29';
+// Which listings to show: 'live' (real postings) or 'demo' (fictional, fixed date, used by tests).
+// ?data=demo or ?data=live in the address picks one and is remembered in this browser.
+export const DATA_KEY = 'fitcheck:data';
+function pickMode() {
+  if (!LIVE_LISTINGS.length) return 'demo';
+  try {
+    const asked = new URLSearchParams(globalThis.location?.search || '').get('data');
+    if (asked === 'demo' || asked === 'live') { globalThis.localStorage?.setItem(DATA_KEY, asked); return asked; }
+    return globalThis.localStorage?.getItem(DATA_KEY) === 'demo' ? 'demo' : 'live';
+  } catch {
+    return 'live';
+  }
+}
+export const LIVE_AVAILABLE = LIVE_LISTINGS.length > 0;
+export const DATA_MODE = pickMode();
+export const IS_LIVE = DATA_MODE === 'live';
+// Real postings include paid contract programs such as the Handshake AI Fellowship.
+if (IS_LIVE) OPPORTUNITY_TYPES.push({ id: 'contract', label: 'Contract work' });
+export { LIVE_META };
+const todayIso = () => new Date().toISOString().slice(0, 10);
+// Demo listings use a fixed date so countdowns are the same for every visitor. Real ones use today.
+export const DEMO_DATE = IS_LIVE ? todayIso() : '2026-12-29';
 // One way travel above this many minutes cannot fit between back to back blocks.
 export const TRAVEL_BUFFER = 15;
 
@@ -140,7 +162,7 @@ export const SCENARIOS = [
 // degree: { levels: [...], majors: [...] | 'any', majorsRequired: bool } | null
 // grad: { from: 'YYYY-MM', to: 'YYYY-MM' } | null
 // workMode: 'remote' | 'hybrid' | 'onsite' | null
-export const OPPORTUNITIES = [
+export const DEMO_OPPORTUNITIES = [
   {
     id: 'lra-data-intern', travelMinutes: 10, onsiteDays: ['Tue', 'Thu'], workAuth: 'no-sponsorship', title: 'Data Analyst Intern', employer: 'Lumen Ridge Analytics', type: 'internship',
     workMode: 'hybrid', city: 'Columbus, OH', pay: { type: 'hourly', min: 24, max: 28 }, hours: { min: 15, max: 20 },
@@ -332,3 +354,5 @@ export const OPPORTUNITIES = [
     summary: 'Build and test small API endpoints for a fictional parking app. Three fixed afternoons a week, with Wednesdays in the office.',
   },
 ];
+
+export const OPPORTUNITIES = IS_LIVE ? LIVE_LISTINGS : DEMO_OPPORTUNITIES;
