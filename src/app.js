@@ -1256,7 +1256,7 @@ document.addEventListener('click', (e) => {
 // Tabs follow the ARIA tabs pattern: arrows, Home and End move between tabs.
 document.addEventListener('keydown', (e) => {
   const t = e.target;
-  if (!t.dataset?.tab) return;
+  if (!t.dataset?.tab || t.getAttribute('role') !== 'tab') return;
   const ids = TABS.map((x) => x.id);
   let i = ids.indexOf(t.dataset.tab);
   if (e.key === 'ArrowRight') i = (i + 1) % ids.length;

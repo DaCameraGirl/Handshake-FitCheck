@@ -34,8 +34,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser tests (desktop, tablet, mobile)
         run: npx playwright test
-      - name: Fetch real postings from employers' public job boards
-        run: node scripts/fetch-listings.mjs
+      - name: Fetch real postings, keeping the last published data for any board that is down
+        run: |
+          curl -fsS https://dacameragirl.github.io/Handshake-FitCheck/src/live.js -o prev-live.js || echo "No published dataset yet"
+          if [ -s prev-live.js ]; then node scripts/fetch-listings.mjs --previous prev-live.js; else node scripts/fetch-listings.mjs; fi
       - name: Browser checks on the fetched real postings
         env:
           REAL_DATA: '1'
@@ -55,6 +57,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq ffmpeg > /dev/null
           ffmpeg -loglevel error -y -i media/fitcheck-demo.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart media/fitcheck-demo.mp4
+          if [ -f media/fitcheck-walkthrough.webm ]; then ffmpeg -loglevel error -y -i media/fitcheck-walkthrough.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart media/fitcheck-walkthrough.mp4; fi
       - uses: actions/upload-artifact@v4
         with:
           name: fitcheck-media
@@ -84,8 +87,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Fetch real postings from employers' public job boards
-        run: node scripts/fetch-listings.mjs
+      - name: Fetch real postings, keeping the last published data for any board that is down
+        run: |
+          curl -fsS https://dacameragirl.github.io/Handshake-FitCheck/src/live.js -o prev-live.js || echo "No published dataset yet"
+          if [ -s prev-live.js ]; then node scripts/fetch-listings.mjs --previous prev-live.js; else node scripts/fetch-listings.mjs; fi
       - name: Capture screenshots and the guided demo video
         run: |
           node scripts/serve.mjs &
@@ -93,12 +98,13 @@ jobs:
           node scripts/capture.mjs
           sudo apt-get install -y -qq ffmpeg > /dev/null
           ffmpeg -loglevel error -y -i media/fitcheck-demo.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart media/fitcheck-demo.mp4
+          if [ -f media/fitcheck-walkthrough.webm ]; then ffmpeg -loglevel error -y -i media/fitcheck-walkthrough.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart media/fitcheck-walkthrough.mp4; fi
       - name: Collect site files
         run: |
           mkdir -p _site
           cp -r index.html styles.css src assets _site/
           touch _site/.nojekyll
-          mkdir -p _site/media && cp media/*.png media/fitcheck-demo.mp4 _site/media/
+          mkdir -p _site/media && cp media/*.png media/*.mp4 _site/media/
           # Stamp every script and stylesheet URL with the commit so browsers never mix old and new modules.
           V="${GITHUB_SHA::7}"
           sed -i -E "s#(src/app\.js|styles\.css)\"#\1?v=$V\"#g" _site/index.html

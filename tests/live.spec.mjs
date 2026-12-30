@@ -87,6 +87,47 @@ test('the Handshake AI Fellowship shows what its public pages state and nothing 
   await expect(d.locator('.checks')).toContainText('Class schedule');
 });
 
+test('a good score with missing details explains itself and lists what to ask', async ({ page }) => {
+  await openLive(page);
+  await page.locator('#cards > li[data-id="gh-sample-1"] [data-open]').click();
+  const d = narrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
+  await expect(d.locator('.completeness-label')).toHaveText('Information completeness, separate from the fit score');
+  await expect(d).toContainText(/Why a (strong|good) fit can still need questions/);
+  await expect(d).toContainText('A missing detail is never counted as a conflict');
+  await expect(d.locator('.missing-qs li').first()).toBeVisible();
+  await d.getByRole('button', { name: 'Draft these questions' }).click();
+  await expect(d.getByRole('tab', { name: /Questions/ })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a role posted in several places is listed once, with links to the other locations', async ({ page }) => {
+  await openLive(page);
+  await page.locator('#cards > li[data-id="gh-sample-1"] [data-open]').click();
+  const d = narrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
+  const also = d.locator('.also-at a');
+  await expect(also).toHaveCount(1);
+  await expect(also).toHaveAttribute('href', 'https://example.com/jobs/1b');
+  await expect(also).toHaveAttribute('target', '_blank');
+});
+
+test('a posting from a board that was down at the last check says so and keeps its own verified time', async ({ page }) => {
+  await openLive(page);
+  await page.locator('#cards > li[data-id="gh-sample-3"] [data-open]').click();
+  const d = narrow(page) ? page.locator('#detail-dialog') : page.locator('#detail-pane');
+  await expect(d.locator('.source-line')).toContainText('could not be reached at the latest check, so this is the last verified version');
+  await expect(d.locator('.source-line')).toContainText('Last verified Dec 29, 2026');
+});
+
+test('changing a preference rescores real postings and updates the conflict counts at once', async ({ page }) => {
+  await openLive(page);
+  const before = await page.locator('#cards > li[data-id="gh-sample-1"] .ring').getAttribute('aria-label');
+  await page.goto('./?data=live#profile');
+  await page.locator('#p-pay').fill('70');
+  await page.locator('#p-pay').dispatchEvent('change');
+  await page.goto('./?data=live#discover');
+  await expect(page.locator('#cards > li[data-id="gh-sample-1"] .ring')).not.toHaveAttribute('aria-label', before);
+  await expect(page.getByText('$70+ an hour').first()).toBeVisible();
+});
+
 test('a stated sponsorship limit is a confirmed conflict, while silence is only a question', async ({ page }) => {
   await openLive(page);
   await page.getByRole('combobox', { name: 'Sample student' }).selectOption('international');
